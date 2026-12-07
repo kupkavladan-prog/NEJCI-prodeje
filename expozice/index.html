@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Expozice – co chybí</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: provozní nástroj, věcný, čitelný na mobilu i v prodejně
+   IDEA: dispečerská tabule zásobování expozic – každá prodejna jeden sloupec
+   PICTURE: samotná tabule prodejen s barevnými kartami podle stáří a termínu
+   COLOUR+TYPE: magentový pruh, bílá, semafor stavů; Space Grotesk + Inter
+   LAYOUT: pruh s čísly, filtry, tabule / kalendář / seznam */
+:root{color-scheme:light dark;--bg:light-dark(#f3f5fa,#0a0d18);--card:light-dark(#fff,#141a2c);--ink:light-dark(#0d1220,#e8ecf6);--mut:light-dark(#5b6478,#98a2ba);--line:light-dark(#dde2ee,#26304a);--co:#d0007f;--red:light-dark(#d4142a,#ff5a6a);--redbg:light-dark(#ffe8ea,#3a1219);--or:light-dark(#c25a00,#ffa04a);--orbg:light-dark(#fff1e0,#3a2510);--bl:light-dark(#b8006b,#ff6fbf);--blbg:light-dark(#fde8f3,#3a1029);--gr:light-dark(#11804a,#4fd48f);--grbg:light-dark(#e5f6ec,#0f2e1f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;margin:0;line-height:1.1}
+button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 14px;font-weight:600}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--co);outline-offset:2px}
+.pri{background:var(--co);border-color:var(--co);color:#fff}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--co);color:#fff;padding:20px max(4vw,16px) 18px}
+.top .row{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;max-width:1400px;margin:auto}
+.top h1{font-size:clamp(28px,4vw,40px)}
+.brand{display:flex;align-items:center;gap:14px}
+.logo{display:flex;flex-direction:column;line-height:1;background:#fff;color:#111;border-radius:10px;padding:8px 12px;font-family:"Space Grotesk",sans-serif}
+.logo b{font-size:22px;letter-spacing:.02em}.logo i{font-style:normal;font-size:11px;font-weight:600;letter-spacing:.32em;color:var(--co)}
+.top p{margin:4px 0 0;opacity:.85;font-size:15px}
+.kpis{display:flex;flex-wrap:wrap;gap:8px}
+.kpi{background:rgba(255,255,255,.12);border-radius:12px;padding:8px 14px;min-width:110px}
+.kpi b{display:block;font:700 28px/1.1 "Space Grotesk",sans-serif}
+.kpi span{font-size:13px;opacity:.9}
+.kpi.alert{background:#fff;color:#d4142a}
+@media(min-width:601px){#addBtn{order:3}}
+#addBtn{background:#fff;color:var(--co);border:0;font-size:17px;padding:0 20px}
+.logo{flex:none;white-space:nowrap}
+@media(max-width:600px){
+.top{padding:10px 12px}
+.top .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+.brand{gap:8px}.top p{display:none}.top h1{font-size:19px}
+.logo{padding:5px 7px;border-radius:7px}.logo b{font-size:15px}.logo i{font-size:8px;letter-spacing:.25em}
+#addBtn{min-height:38px;font-size:15px;padding:0 12px}
+.kpis{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.kpi{min-width:0;padding:5px 8px;border-radius:9px}.kpi b{font-size:19px}.kpi span{font-size:11px;line-height:1.2;display:block}
+nav.bar{padding:8px 12px;gap:6px}nav.bar select,nav.bar .tabs button{min-height:38px;font-size:15px}nav.bar label{min-height:34px;font-size:14px}
+.bar .legend{display:none}
+main#main{padding:6px 12px 40px}
+}
+</style>
+<header class="top">
+  <div class="row">
+    <div class="brand"><div class="logo" id="logo" aria-label="NEJČI DESIGN"><b>NEJČI</b><i>DESIGN</i></div><div><h1>Expozice – co chybí</h1><p>Hlášení chybějícího zboží na prodejnách · od nahlášení po vystavení</p></div></div>
+    <button id="addBtn">+ Nahlásit</button>
+    <div class="kpis" id="kpis"></div>
+  </div>
+</header>
+
+<style>
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:14px max(4vw,16px);max-width:1400px;margin:auto}
+.tabs{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}
+.tabs button{border:0;border-radius:0;background:none}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.bar select{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 10px}
+.bar label{display:flex;gap:6px;align-items:center;font-size:15px;min-height:44px}
+.legend{margin-left:auto;display:flex;flex-wrap:wrap;gap:6px;font-size:13px}
+.lg{padding:3px 8px;border-radius:99px;font-weight:600}
+.s-red{background:var(--redbg);color:var(--red)}.s-or{background:var(--orbg);color:var(--or)}.s-bl{background:var(--blbg);color:var(--bl)}.s-gr{background:var(--grbg);color:var(--gr)}
+#note{padding:0 max(4vw,16px);max-width:1400px;margin:auto;color:var(--mut);font-size:14px}
+</style>
+<nav class="bar">
+  <div class="tabs" role="group">
+    <button data-v="board" aria-pressed="true">Prodejny</button>
+    <button data-v="cal" aria-pressed="false">Kalendář</button>
+    <button data-v="list" aria-pressed="false">Seznam</button>
+  </div>
+  <select id="fStore" aria-label="Prodejna"><option value="">Všechny prodejny</option></select>
+  <label><input type="checkbox" id="fMine"> Jen moje</label>
+  <label><input type="checkbox" id="fDone"> Ukázat hotové (30 dní)</label>
+  <div class="legend"><span class="lg s-red">Po termínu / čeká 14+ dní</span><span class="lg s-or">Termín do 2 dní</span><span class="lg s-bl">Řeší se</span><span class="lg s-gr">Vystaveno</span></div>
+</nav>
+<div id="note">Načítám data…</div>
+
+<style>
+main{padding:10px max(4vw,16px) 48px;max-width:1400px;margin:auto}
+.board{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.col{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.col h3{font-size:18px;display:flex;justify-content:space-between;align-items:center}
+.col h3 small{font:600 13px Inter;color:var(--mut)}
+.col.hot{border-color:var(--red);box-shadow:inset 4px 0 0 var(--red)}
+.empty{color:var(--mut);font-size:14px;padding:6px 0}
+.ppl{display:grid;gap:8px}.pr{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}.pr b{display:block;margin-bottom:6px}
+.ps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.ps span{font-size:12px;color:var(--mut);line-height:1.2}.ps em{display:block;font-style:normal;font:700 20px/1.2 "Space Grotesk",sans-serif;color:var(--ink)}.ps .bad em{color:var(--red)}
+@media(max-width:600px){.ps{grid-template-columns:repeat(3,minmax(0,1fr))}.ps em{font-size:17px}}
+.okline{margin:14px 0 0;padding:10px 14px;border-radius:12px;background:var(--grbg);color:var(--gr);font-size:15px}
+.it{text-align:left;width:100%;display:block;border-radius:10px;padding:10px 12px;border:0;font-weight:500;line-height:1.35}
+.it .w{font-weight:600;display:block}
+.it .m{font-size:13px;opacity:.9;display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:4px}
+.it .m span{white-space:nowrap}.it .m span.wr{white-space:normal}
+.pill{font-size:12px;font-weight:700;padding:1px 7px;border-radius:99px;background:rgba(127,127,127,.18)}
+.cal{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.calh{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.calh h2{font-size:22px;flex:1}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.dow{font-size:12px;color:var(--mut);padding:6px;border-bottom:1px solid var(--line);font-weight:600}
+.day{min-height:110px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:4px;display:flex;flex-direction:column;gap:3px}
+.day:nth-child(7n){border-right:0}
+.day .n{font-size:13px;color:var(--mut);font-weight:600}
+.day.out{opacity:.45}.day.today .n{color:#fff;background:var(--co);border-radius:6px;padding:0 6px;align-self:start}
+.chip{font-size:12px;border:0;min-height:0;padding:3px 6px;border-radius:6px;text-align:left;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%}
+@media(max-width:700px){.day{min-height:70px}.chip{font-size:11px;padding:2px 4px}.dow{font-size:11px}}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+th,td{padding:10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:13px;color:var(--mut);cursor:pointer;white-space:nowrap}
+td.num{text-align:right;white-space:nowrap}
+tr[data-id]{cursor:pointer}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 10px;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut)}.stack td:empty{display:none}}
+.stats{margin-top:22px}
+.stats h2{font-size:20px;margin-bottom:8px}
+.sr{display:grid;grid-template-columns:9em minmax(0,1fr) 7em;gap:8px;align-items:center;font-size:14px;padding:3px 0}
+.sr .b{height:12px;border-radius:6px;background:var(--line);overflow:hidden}.sr .b i{display:block;height:100%;background:var(--red)}
+.sr .v{text-align:right;white-space:nowrap}
+</style>
+<main id="main"></main>
+
+<style>
+.dlg{position:fixed;inset:0;background:rgba(5,8,20,.55);display:none;align-items:center;justify-content:center;padding:12px;z-index:9}
+.dlg.open{display:flex}
+.box{background:var(--card);border-radius:16px;max-width:760px;width:100%;max-height:calc(100dvh - 24px);overflow:auto;padding:14px 18px 0;display:grid;gap:8px}
+.box h2{font-size:20px}
+.f{display:grid;gap:4px}.f span{font-size:13px;color:var(--mut);font-weight:600}
+.f input,.f select,.f textarea{min-height:38px;padding:5px 10px!important;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg);width:100%}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;position:sticky;bottom:0;background:var(--card);padding:8px 0 12px;border-top:1px solid var(--line)}
+.steps{display:flex;gap:4px;flex-wrap:wrap}
+.steps button{flex:1;min-width:80px;font-size:14px;min-height:36px}
+.steps button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.log{font-size:13px;max-height:180px;overflow:auto;border-top:1px solid var(--line);padding-top:8px}.log h3{font-size:15px;margin:0 0 4px}.log ol{list-style:none;margin:0;padding:0;border-left:2px solid var(--co);padding-left:10px}.log li{padding:2px 0}.log time{font-weight:600;white-space:nowrap}.log .by{color:var(--mut)}
+.danger{color:var(--red)}
+#err{color:var(--red);font-size:14px;min-height:1em}
+.chk{border:0;padding:0;margin:0}.chk legend{font-size:13px;color:var(--mut);font-weight:600;padding:0;margin-bottom:4px}
+#iAs,.opts{display:flex;flex-wrap:wrap;gap:6px}#iAs label,.opts label{display:flex;align-items:center;gap:6px;min-height:34px;padding:0 10px;font-size:14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);cursor:pointer}#iAs label:has(input:checked),.opts label:has(input:checked){border-color:var(--co);background:var(--blbg);color:var(--bl);font-weight:600}#iAs input,.opts input{width:16px;height:16px;margin:0;accent-color:var(--co)}
+</style>
+<div class="dlg" id="dlg" role="dialog" aria-modal="true">
+  <form class="box" id="form">
+    <h2 id="dTitle">Nahlásit chybějící zboží</h2>
+    
+    <label class="f"><span>Co chybí</span><input id="iWhat" required maxlength="200" placeholder="např. 2 komody Halmar + obrazy ke komodám"></label>
+    <div class="two">
+      <label class="f"><span>Prodejna</span><select id="iStore" required></select></label>
+      <label class="f"><span>Priorita</span><select id="iPrio"><option value="n">Normální</option><option value="h">Spěchá</option></select></label>
+      <label class="f"><span>Druh</span><select id="iKind"><option>Doplnit na expozici</option><option>Výměna / oprava kusu</option><option>Doplňky a dekorace</option><option>Odvoz z expozice</option></select></label>
+      <label class="f"><span>Termín</span><input type="date" id="iDue" required></label>
+    </div>
+    <fieldset class="f chk"><legend>Kdo to řeší (lze víc lidí)</legend><div id="iAs"></div></fieldset>
+    <fieldset class="f chk"><legend id="whyL">Proč to čeká</legend><div id="iWhy" class="opts"></div></fieldset>
+    <label class="f"><span id="whyNL">Poznámka k čekání (nepovinné)</span><input id="iWhyN" maxlength="200" placeholder="např. jede s úterním rozvozem do Brna"></label>
+    <label class="f"><span>Poznámka</span><textarea id="iNote" rows="1" maxlength="600"></textarea></label>
+    <div id="stWrap" hidden><span class="f"><span>Stav</span></span><div class="steps" id="steps"></div><div style="font-size:13px;color:var(--mut);margin-top:4px">„Vystaveno“ potvrzuje prodejna – jiný člověk než ten, kdo označil „Dodáno“. Vladan může uzavřít kdykoli.</div></div>
+    <div class="log" id="log" hidden></div>
+    <div id="err"></div>
+    <div class="acts"><button type="button" id="del" class="danger" hidden>Smazat</button><button type="button" id="cancel">Zavřít</button><button type="submit" class="pri" id="save">Uložit</button></div>
+  </form>
+</div>
+
+<script>
+{
+const STORES=["Opava","Bruntál","Přerov","Hranice","Olomouc Timpo","Olomouc Haná","Blansko","Brno","Hradec Králové","Ml. Boleslav","Praha MODO","Praha Butovice","Plzeň","České Budějovice"];
+const ST=[["new","Nahlášeno"],["ord","Objednáno"],["way","Na cestě"],["deliv","Dodáno"],["done","Vystaveno"]];
+const RES=["Roman Kapusňak","Simona Pavlíčková","Tomáš Haller","Vladan Kupka"];
+const WHY=["Není skladem","Čeká na dodavatele","Čeká na rozvoz / auto","Čeká na skladníky","Čeká na místo na expozici","Jiné"];
+const SL=Object.fromEntries(ST);
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad=n=>String(n).padStart(2,"0");
+const ymd=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const pd=s=>{const[a,b,c]=String(s||"").split("-").map(Number);return a?new Date(a,b-1,c):null};
+const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
+const dd=(a,b)=>Math.round((a-b)/864e5);
+const fmt=s=>{const d=pd(s);return d?d.getDate()+". "+(d.getMonth()+1)+".":"—"};
+const fd=t=>{if(!t)return"—";const d=new Date(t);return d.getDate()+". "+(d.getMonth()+1)+"."};
+const fdt=t=>t?new Date(t).toLocaleString("cs-CZ",{day:"numeric",month:"numeric",year:"numeric",hour:"2-digit",minute:"2-digit"}):"—";
+const lastCh=it=>{const l=(it.log||[]).filter(x=>!/^(Řeší|Poznámka|Upraveno|Důvod):/.test(x.s)).slice(-1)[0];return l&&l.t-(it.createdAt||0)>6e4?`<span class="wr">změna ${esc(fd(l.t))}: ${esc(l.s)}</span>`:""};
+let boss=false,db=null,user=null,me=null,items=[],names={},people=[],view="board",calM=new Date(),editId=null,sortK="age",canW=true;
+try{view=localStorage.getItem("exp_v")||"board";$("#fStore").value=localStorage.getItem("exp_s")||""}catch(e){}
+$("#fStore").innerHTML+=STORES.map(s=>`<option>${esc(s)}</option>`).join("");
+$("#iStore").innerHTML=STORES.map(s=>`<option>${esc(s)}</option>`).join("");
+try{$("#fStore").value=localStorage.getItem("exp_s")||""}catch(e){}
+
+function age(it){return dd(today(),new Date(new Date(it.createdAt||Date.now()).setHours(0,0,0,0)))}
+function tone(it){
+  if(it.status==="done")return"gr";
+  const due=pd(it.due),t=today();
+  if((due&&due<t)||age(it)>=14)return"red";
+  if(due&&dd(due,t)<=2)return"or";
+  return"bl";
+}
+const nm=id=>id?(names[id]||"…"):"";
+const asA=it=>(Array.isArray(it.assignees)?it.assignees:(it.assignee?[it.assignee]:[])).map(x=>x==="Tomáš HLLR"?"Tomáš Haller":x).filter(x=>RES.includes(x));
+const asn=it=>asA(it).join(", ");
+$("#iWhy").innerHTML=WHY.map(w=>`<label><input type="radio" name="why" value="${esc(w)}">${esc(w)}</label>`).join("")+'<label><input type="radio" name="why" value="">Nic nečeká</label>';
+const whyV=()=>(document.querySelector('#iWhy input:checked')||{}).value||"";
+const setWhy=v=>{for(const x of document.querySelectorAll('#iWhy input'))x.checked=x.value===(v||"");$("#whyNL").textContent=whyV().startsWith("Jiné")?"Poznámka k čekání (povinné u „Jiné“)":"Poznámka k čekání (nepovinné)"};
+$("#iWhy").onchange=()=>setWhy(whyV());
+function visible(){
+  const fs=$("#fStore").value,mine=$("#fMine").checked,done=$("#fDone").checked,t=Date.now();
+  const myName=names[me]||"";
+  return items.filter(it=>(!fs||it.store===fs)&&(!mine||(myName&&asA(it).includes(myName))||it.createdBy===me)&&(it.status!=="done"||(done&&t-(it.doneAt||0)<30*864e5)));
+}
+function card(it){
+  const tn=tone(it),a=age(it),due=pd(it.due),late=due&&it.status!=="done"?dd(today(),due):0;
+  return `<button class="it s-${tn}" data-id="${esc(it.id)}"><span class="w">${it.prio==="h"?"⚑ ":""}${esc(it.what)}</span><span class="m"><span class="pill">${esc(SL[it.status]||"")}</span><span>nahl. ${esc(fd(it.createdAt))}</span><span>termín ${esc(fmt(it.due))}${late>0?" · "+late+" d po":""}</span>${lastCh(it)}${it.status!=="done"?`<span>čeká ${a} d</span>`:""}${asn(it)?"":"<span>⚠ bez řešitele</span>"}${it.why&&it.status!=="done"?`<span>⏸ ${esc(it.why)}${it.whyNote?" – "+esc(it.whyNote):""}</span>`:(tn==="red"?"<span>⚠ chybí důvod</span>":"")}</span></button>`;
+}
+function kpis(){
+  const open=items.filter(i=>i.status!=="done"),late=open.filter(i=>tone(i)==="red"),avg=open.length?Math.round(open.reduce((s,i)=>s+age(i),0)/open.length):0,un=open.filter(i=>!asn(i)).length;
+  $("#kpis").innerHTML=`<div class="kpi"><b>${open.length}</b><span>otevřeno</span></div><div class="kpi ${late.length?"alert":""}"><b>${late.length}</b><span>červených</span></div><div class="kpi"><b>${avg} d</b><span>průměrně čeká</span></div><div class="kpi ${un?"alert":""}"><b>${un}</b><span>bez řešitele</span></div>`;
+}
+function board(v){
+  const fs=$("#fStore").value,list=fs?[fs]:STORES;
+  const ord=(a,b)=>({red:0,or:1,bl:2,gr:3}[tone(a)]-{red:0,or:1,bl:2,gr:3}[tone(b)])||age(b)-age(a);
+  const cols=list.map((s,ix)=>{const its=v.filter(i=>i.store===s).sort(ord),op=its.filter(i=>i.status!=="done");
+    return{s,ix,its,open:op.length,hot:its.some(i=>tone(i)==="red"),mx:op.reduce((m,i)=>Math.max(m,age(i)),0)}});
+  const full=cols.filter(c=>c.its.length||fs).sort((a,b)=>(b.hot-a.hot)||((b.open>0)-(a.open>0))||(b.mx-a.mx)||(a.ix-b.ix));
+  const empty=fs?[]:cols.filter(c=>!c.its.length);
+  return `<div class="board">${full.map(c=>`<section class="col ${c.hot?"hot":""}"><h3>${esc(c.s)}<small>${c.open?c.open+" otevř.":"vše OK"}</small></h3>${c.its.map(card).join("")||'<div class="empty">Nic nechybí</div>'}</section>`).join("")}</div>`+
+    (empty.length?`<p class="okline"><b>Bez úkolů:</b> ${empty.map(c=>esc(c.s)).join(", ")}</p>`:"")+people_()+stats();
+}
+function stats(){
+  const open=items.filter(i=>i.status!=="done");if(!open.length)return"";
+  const rows=STORES.map(s=>{const o=open.filter(i=>i.store===s);return{s,n:o.length,mx:o.reduce((m,i)=>Math.max(m,age(i)),0)}}).filter(r=>r.n).sort((a,b)=>b.mx-a.mx);
+  const top=Math.max(...rows.map(r=>r.mx),1);
+  return `<section class="stats"><h2>Nejdéle čekající prodejny</h2>${rows.map(r=>`<div class="sr"><span>${esc(r.s)}</span><span class="b"><i style="width:${Math.max(3,r.mx/top*100)}%"></i></span><span class="v">${r.mx} d · ${r.n} ks</span></div>`).join("")}</section>`;
+}
+function people_(){
+  const t=Date.now(),D=864e5;
+  const rows=[...RES,""].map(r=>{const mine=items.filter(i=>r?asA(i).includes(r):!asA(i).length),op=mine.filter(i=>i.status!=="done"),dn=mine.filter(i=>i.status==="done"&&t-(i.doneAt||0)<30*D);
+    const lead=dn.length?Math.round(dn.reduce((s,i)=>s+((i.doneAt||t)-(i.createdAt||t))/D,0)/dn.length):null;
+    return{r:r||"Nepřiřazeno",op:op.length,late:op.filter(i=>tone(i)==="red").length,avg:op.length?Math.round(op.reduce((s,i)=>s+age(i),0)/op.length):0,dn:dn.length,lead}}).filter(x=>x.op||x.dn);
+  const why={};for(const i of items)if(i.why&&(i.status!=="done"||t-(i.doneAt||0)<90*D))why[i.why]=(why[i.why]||0)+1;
+  const wr=Object.entries(why).sort((a,b)=>b[1]-a[1]),wm=Math.max(1,...wr.map(w=>w[1]));
+  return `<section class="stats"><h2>Řešitelé</h2><div class="ppl">${rows.map(x=>`<div class="pr"><b>${esc(x.r)}</b><div class="ps"><span><em>${x.op}</em>otevřeno</span><span class="${x.late?"bad":""}"><em>${x.late}</em>červených</span><span><em>${x.avg} d</em>průměrně čeká</span><span><em>${x.dn}</em>vystaveno za 30 dní</span><span><em>${x.lead===null?"–":x.lead+" d"}</em>doba vyřízení</span></div></div>`).join("")||'<p class="empty">Zatím bez dat</p>'}</div></section>`+
+  (wr.length?`<section class="stats"><h2>Proč zboží čeká (90 dní)</h2>${wr.map(([w,n])=>`<div class="sr"><span>${esc(w)}</span><span class="b"><i style="width:${n/wm*100}%;background:var(--co)"></i></span><span class="v">${n}×</span></div>`).join("")}</section>`:"");
+}
+function cal(v){
+  const y=calM.getFullYear(),m=calM.getMonth(),first=new Date(y,m,1),start=new Date(y,m,1-((first.getDay()+6)%7)),t=ymd(today());
+  const mn=first.toLocaleDateString("cs-CZ",{month:"long",year:"numeric"});
+  let cells="";
+  for(let i=0;i<42;i++){const d=new Date(start.getFullYear(),start.getMonth(),start.getDate()+i),k=ymd(d);
+    const its=v.filter(it=>it.due===k);
+    cells+=`<div class="day ${d.getMonth()!==m?"out":""} ${k===t?"today":""}"><span class="n">${d.getDate()}</span>${its.map(it=>`<button class="chip s-${tone(it)}" data-id="${esc(it.id)}" title="${esc(it.store+" – "+it.what)}">${esc(it.store)} · ${esc(it.what)}</button>`).join("")}</div>`;
+    if(i>=34&&d.getMonth()!==m&&i%7===6)break;}
+  return `<div class="cal"><div class="calh"><button id="pm" aria-label="Předchozí měsíc">‹</button><h2>${esc(mn)}</h2><button id="tm">Dnes</button><button id="nm" aria-label="Další měsíc">›</button></div><div class="grid">${["Po","Út","St","Čt","Pá","So","Ne"].map(x=>`<div class="dow">${x}</div>`).join("")}${cells}</div></div><p style="color:var(--mut);font-size:14px">Položky jsou v kalendáři podle termínu dodání na expozici.</p>`;
+}
+function list(v){
+  const k={age:(a,b)=>age(b)-age(a),due:(a,b)=>String(a.due).localeCompare(String(b.due)),cr:(a,b)=>(b.createdAt||0)-(a.createdAt||0),store:(a,b)=>a.store.localeCompare(b.store,"cs")}[sortK];
+  const r=[...v].sort(k);
+  return `<table class="stack"><thead><tr><th data-k="store">Prodejna</th><th>Co chybí</th><th>Stav</th><th data-k="cr">Nahlášeno</th><th data-k="due">Termín</th><th data-k="age">Čeká ▾</th><th>Řeší</th><th>Proč čeká</th></tr></thead><tbody>${r.map(it=>`<tr data-id="${esc(it.id)}"><td>${esc(it.store)}</td><td>${it.prio==="h"?"⚑ ":""}${esc(it.what)}</td><td><span class="lg s-${tone(it)}">${esc(SL[it.status])}</span></td><td class="num">${esc(fd(it.createdAt))}</td><td class="num">${esc(fmt(it.due))}</td><td class="num">${it.status==="done"?"—":age(it)+" d"}</td><td>${esc(asn(it))||"—"}</td><td>${it.status!=="done"?esc((it.why||"")+(it.whyNote?" – "+it.whyNote:"")):""}</td></tr>`).join("")||'<tr><td colspan="8">Žádné položky</td></tr>'}</tbody></table>`+people_();
+}
+function render(){
+  document.querySelectorAll(".tabs button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===view));
+  const v=visible();kpis();
+  $("#main").innerHTML=view==="cal"?cal(v):view==="list"?list(v):board(v);
+}
+async function resolveNames(){
+  if(!user)return;const ids=[...new Set(items.flatMap(i=>[i.createdBy,...(i.log||[]).map(l=>l.by)]).filter(Boolean))].filter(i=>!names[i]);
+  if(!ids.length)return;try{const ps=await user.profiles(ids);for(const id of ids)names[id]=(ps&&ps[id]&&ps[id].name)||"Kolega";render()}catch(e){}
+}
+async function loadPeople(){
+  if(!user||!user.search)return;try{const hs=await user.search("");people=(hs||[]).map(h=>({id:h.id,name:h.name||"Kolega"}));for(const p of people)names[p.id]=p.name;fillAs()}catch(e){}
+}
+function fillAs(cur){
+  const sel=cur||[];
+  $("#iAs").innerHTML=RES.map(n=>`<label><input type="checkbox" value="${esc(n)}" ${sel.includes(n)?"checked":""}>${esc(n)}</label>`).join("");
+}
+function openDlg(it){
+  editId=it?it.id:null;$("#err").textContent="";
+  $("#dTitle").textContent=it?"Detail položky":"Nahlásit chybějící zboží";
+  const d=new Date();d.setDate(d.getDate()+7);
+  $("#iStore").value=it?it.store:($("#fStore").value||STORES[0]);
+  $("#iWhat").value=it?it.what:"";$("#iKind").value=it?it.kind:"Doplnit na expozici";$("#iPrio").value=it?it.prio:"n";
+  $("#iDue").value=it?it.due:ymd(d);$("#iNote").value=it?it.note||"":"";fillAs(it?asA(it):[]);setWhy(it&&WHY.includes(it.why)?it.why:"");$("#iWhyN").value=it?it.whyNote||"":"";
+  $("#whyL").textContent=it&&tone(it)==="red"?"Proč to čeká (povinné)":"Proč to čeká";
+  $("#stWrap").hidden=!it;$("#del").hidden=!it;$("#log").hidden=!it;
+  if(it){$("#steps").innerHTML=ST.map(([k,l])=>`<button type="button" data-s="${k}" aria-pressed="${it.status===k}">${l}</button>`).join("");
+    const lg=(it.log||[]).slice().reverse();
+    $("#log").innerHTML=`<h3>Historie · nahlášeno ${esc(fdt(it.createdAt))}${it.createdBy?" ("+esc(nm(it.createdBy))+")":""} · čeká ${it.status==="done"?"—":age(it)+" d"}</h3><ol>${lg.map(l=>`<li><time>${esc(fdt(l.t))}</time> · ${esc(l.s)} <span class="by">· ${esc(nm(l.by)||"—")}</span></li>`).join("")}</ol>`;}
+  document.querySelectorAll("#form input,#form select,#form textarea,#save,#del").forEach(e=>e.disabled=!canW);
+  $("#dlg").classList.add("open");setTimeout(()=>$("#iWhat").focus(),30);
+}
+const close=()=>{$("#dlg").classList.remove("open");editId=null};
+$("#cancel").onclick=close;$("#dlg").onclick=e=>{if(e.target.id==="dlg")close()};
+document.addEventListener("keydown",e=>{if(e.key==="Escape")close()});
+$("#steps").onclick=e=>{const b=e.target.closest("button[data-s]");if(!b)return;document.querySelectorAll("#steps button").forEach(x=>x.setAttribute("aria-pressed",x===b))};
+$("#form").onsubmit=async e=>{
+  e.preventDefault();if(!db){$("#err").textContent="Úložiště není dostupné.";return}
+  const what=$("#iWhat").value.trim();if(!what)return;
+  const st=(document.querySelector('#steps button[aria-pressed=true]')||{}).dataset?.s;
+  const base={store:$("#iStore").value,what,kind:$("#iKind").value,prio:$("#iPrio").value,due:$("#iDue").value,assignees:[...document.querySelectorAll("#iAs input:checked")].map(x=>x.value),assignee:"",why:whyV(),whyNote:$("#iWhyN").value.trim(),note:$("#iNote").value.trim(),updatedAt:Date.now()};
+  const old=editId?items.find(i=>i.id===editId):null;
+  if(base.why.startsWith("Jiné")&&!base.whyNote){$("#err").textContent="U důvodu „Jiné“ dopiš poznámku, proč to čeká.";return}
+  if(old){
+    const ns=st||old.status;
+    if(ns!=="done"&&tone({...old,...base,status:ns})==="red"&&!base.why){$("#err").textContent="Položka je po termínu nebo čeká 14+ dní – vyber, proč to čeká.";return}
+    if(ns==="done"&&old.status!=="done"&&!boss){
+      if(old.status!=="deliv"){$("#err").textContent="Nejdřív označ „Dodáno“. Vystavení pak potvrdí prodejna.";return}
+      const dl=[...(old.log||[])].reverse().find(l=>l.s==="Dodáno");
+      if(dl&&me&&dl.by===me){$("#err").textContent="Vystavení musí potvrdit prodejna – ne ten, kdo označil „Dodáno“.";return}
+    }
+  }
+  $("#save").disabled=true;
+  try{
+    if(editId){const log=[...(old.log||[])];
+      if(st&&st!==old.status){log.push({t:Date.now(),by:me||"",s:SL[st]+(st==="done"&&boss&&old.status!=="deliv"?" (uzavřel Vladan)":"")});base.status=st;base.doneAt=st==="done"?Date.now():0}
+      if(base.assignees.join(", ")!==asn(old)){log.push({t:Date.now(),by:me||"",s:"Řeší: "+(base.assignees.join(", ")||"nikdo")})}
+      if(base.due!==old.due){log.push({t:Date.now(),by:me||"",s:"Termín: "+fmt(old.due)+" → "+fmt(base.due)})}
+      if(base.what!==old.what||base.store!==old.store){log.push({t:Date.now(),by:me||"",s:"Upraveno: "+base.store+" – "+base.what})}
+      if(base.note!==(old.note||"")&&base.note){log.push({t:Date.now(),by:me||"",s:"Poznámka: "+base.note.slice(0,80)})}
+      if(base.why&&(base.why!==old.why||base.whyNote!==(old.whyNote||""))){log.push({t:Date.now(),by:me||"",s:"Důvod: "+base.why+(base.whyNote?" – "+base.whyNote:"")})}
+      base.log=log.slice(-40);await db.collection("items").doc(editId).update(base);}
+    else{await db.collection("items").add({...base,status:"new",createdBy:me||"",createdAt:Date.now(),doneAt:0,log:[{t:Date.now(),by:me||"",s:"Nahlášeno"}]});}
+    close();
+  }catch(er){$("#err").textContent=er&&er.code==="invalid_argument"?"Nemáš oprávnění zapisovat – požádej o přístup Přispěvatel.":"Uložení se nepovedlo, zkus to znovu.";}
+  $("#save").disabled=false;
+};
+$("#del").onclick=async()=>{
+  if($("#del").dataset.c!=="1"){$("#del").dataset.c="1";$("#del").textContent="Opravdu smazat?";return}
+  $("#del").dataset.c="";$("#del").textContent="Smazat";
+  try{await db.collection("items").doc(editId).delete();close()}catch(e){$("#err").textContent="Smazání se nepovedlo."}
+};
+$("#addBtn").onclick=()=>openDlg(null);
+document.querySelector(".tabs").onclick=e=>{const b=e.target.closest("button");if(!b)return;view=b.dataset.v;try{localStorage.setItem("exp_v",view)}catch(x){}render()};
+$("#fStore").onchange=()=>{try{localStorage.setItem("exp_s",$("#fStore").value)}catch(x){}render()};
+$("#fMine").onchange=render;$("#fDone").onchange=render;
+$("#main").onclick=e=>{
+  if(e.target.id==="pm"){calM=new Date(calM.getFullYear(),calM.getMonth()-1,1);return render()}
+  if(e.target.id==="nm"){calM=new Date(calM.getFullYear(),calM.getMonth()+1,1);return render()}
+  if(e.target.id==="tm"){calM=new Date();return render()}
+  const th=e.target.closest("th[data-k]");if(th){sortK=th.dataset.k;return render()}
+  const el=e.target.closest("[data-id]");if(el){const it=items.find(i=>i.id===el.dataset.id);if(it)openDlg(it)}
+};
+new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true});
+render();
+(async()=>{
+  if(!window.claude||!claude.use){
+    const SEED=[{"id": "6pt5ijroed983phg6yqh", "assignee": "", "assignees": ["Roman Kapusňak", "Simona Pavlíčková"], "createdAt": 1796389533685, "createdBy": "V", "doneAt": 0, "due": "2026-12-11", "kind": "Doplnit na expozici", "log": [{"by": "V", "s": "Nahlášeno", "t": 1796389533685}], "note": "", "prio": "h", "status": "new", "store": "Brno", "updatedAt": 1796389956050, "what": "Dovézt 2 komody Halmar + Dobbiacco - Mc Akc - poskládat", "why": "Čeká na rozvoz / auto", "whyNote": "čeká na složení"}, {"id": "alnzllawhmoh83thsfgy", "assignee": "", "assignees": ["Roman Kapusňak", "Simona Pavlíčková"], "createdAt": 1796389815817, "createdBy": "V", "doneAt": 0, "due": "2026-12-18", "kind": "Doplnit na expozici", "log": [{"by": "V", "s": "Nahlášeno", "t": 1796389815817}, {"by": "V", "s": "Řeší: Roman Kapusňak, Simona Pavlíčková", "t": 1796391305847}], "note": "", "prio": "n", "status": "new", "store": "České Budějovice", "updatedAt": 1796391305846, "what": "Poslat 2 komody z Halmaru, jednu odvézt + obrazy 4 ke komodám ,Asenzo, Solari + 2 nové", "why": "", "whyNote": ""}, {"id": "ifhdt3l0hf5s9rdlfxpf", "assignee": "", "assignees": ["Roman Kapusňak", "Simona Pavlíčková"], "createdAt": 1796389673040, "createdBy": "V", "doneAt": 0, "due": "2026-12-15", "kind": "Doplnit na expozici", "log": [{"by": "V", "s": "Nahlášeno", "t": 1796389673040}], "note": "", "prio": "n", "status": "new", "store": "Olomouc Haná", "updatedAt": 1796389673040, "what": "dovézt Martine pravá v akční kůži", "why": "", "whyNote": ""}, {"id": "z8dqhwyv49r5udpqiuxb", "assignee": "", "assignees": ["Roman Kapusňak", "Simona Pavlíčková"], "createdAt": 1796386870199, "createdBy": "V", "doneAt": 0, "due": "2026-12-09", "kind": "Doplnit na expozici", "log": [{"by": "V", "s": "Nahlášeno", "t": 1796386870199}], "note": "Má se vézt ve středu 9.12. 2026", "prio": "h", "status": "new", "store": "Praha MODO", "updatedAt": 1796389303120, "what": "vystavit 2 komody  Solari Halmar z expo Opava-nízkou a vyšší , Arline na prodejnu", "why": "Čeká na rozvoz / auto", "whyNote": ""}];
+    const K="nejci_expozice_v1";let data;
+    try{data=JSON.parse(localStorage.getItem(K)||"null")}catch(e){}
+    if(!Array.isArray(data))data=SEED;
+    const subs=[];const save=()=>{try{localStorage.setItem(K,JSON.stringify(data))}catch(e){}const snap={docs:data.map(o=>({id:o.id,exists:true,data:()=>{const{id,...r}=o;return r}})),metadata:{fromCache:false}};subs.forEach(f=>f(snap))};
+    db={collection:()=>({onSnapshot:(cb)=>{subs.push(cb);setTimeout(save,0);return()=>{}},add:async o=>{data.push({id:Math.random().toString(36).slice(2,12),...o});save()},doc:id=>({update:async o=>{const i=data.findIndex(x=>x.id===id);if(i>=0)data[i]={...data[i],...o};save()},delete:async()=>{data=data.filter(x=>x.id!==id);save()}})})};
+    me="V";names.V="Vladan Kupka";boss=true;
+    $("#note").textContent="Ukázková verze – změny se ukládají jen v tomto prohlížeči, ostatní je neuvidí.";
+    db.collection("items").onSnapshot(s=>{items=s.docs.map(d=>({id:d.id,...d.data()}));render()});
+    return;
+  }
+  user=await claude.use("user");
+  if(user){try{me=await user.id()}catch(e){}try{boss=!!(await user.isOwner())}catch(e){}try{const c=await user.can("data.write");if(c===false)canW=false}catch(e){}
+    if(!canW){$("#addBtn").hidden=true}
+    loadPeople();}
+  db=await claude.use("db");
+  if(!db){$("#note").textContent="Úložiště není dostupné – přihlas se na claude.ai.";return}
+  const tmr=setTimeout(()=>{$("#note").textContent="Data se zatím nedaří načíst – zkontroluj připojení."},10000);
+  db.collection("items").onSnapshot(s=>{
+    items=s.docs.filter(d=>d.exists).map(d=>({id:d.id,...d.data()})).filter(i=>i.store&&i.what);
+    if(!s.metadata.fromCache){clearTimeout(tmr);$("#note").textContent=canW?"":"Máš přístup jen ke čtení."}
+    render();resolveNames();
+  },er=>{clearTimeout(tmr);$("#note").textContent="Spojení s úložištěm se přerušilo – obnov stránku."});
+})();
+}
+</script>
+</body>
+</html>
