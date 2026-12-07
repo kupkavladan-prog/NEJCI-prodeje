@@ -1202,6 +1202,7 @@ function commitReq(pin,t,a,b,o){const p=P[pin],st=storeOf(p),msgs=[];const days=
       if(phase(ym)===1){const r=applyWish(pin,s,v,true);const w=wishOf(pin,s);if(w){w.why=o.why;w.note=o.note;w.rid=rec.id}
         if(r.moved){rec.moved++;if(r.swap){rec.swp=(rec.swp||0)+1;msgs.push({lv:'info',txt:`${fmtD(s)}: převezme ${short(P[r.moved])}${r.lead?' (aby byla na prodejně vedoucí)':''}, vy místo toho jdete ${fmtD(r.swap)} (výměna – hodiny vám ani jí nechybí).`})}
           else msgs.push({lv:'info',txt:`${fmtD(s)}: vaši směnu převezme ${short(P[r.moved])} (+${fmtH(i.h)}, má nejméně hodin). Výměna nešla – budete o ${fmtH(i.h)} níž.`})}
+        else if(r.took){rec.moved++;if(r.swap)rec.swp=(rec.swp||0)+1;msgs.push({lv:'info',txt:`${fmtD(s)}: prodejna je už plná – směnu vám přenechá ${short(P[r.took])}${r.swap?`, výměnou za vaši směnu ${fmtD(r.swap)} (hodiny vám ani jí nechybí)`:` (budete mít o ${fmtH(i.h)} víc, ona o ${fmtH(i.h)} méně)`}.`})}
         else if(r.kolize){rec.kol++;msgs.push({lv:'warn',txt:r.txt})}else ok++}
       else{const cur=get(pin,s);S.wish=S.wish||{};S.wish[pin]=S.wish[pin]||{};S.wishSeq=(S.wishSeq||0)+1;S.wish[pin][s]={v,at:rec.at,seq:S.wishSeq,late:true,why:o.why,note:o.note,rid:rec.id};
         if(v!=='S'&&isW(cur)){const r=makeAsk(pin,s);rec.ask++;msgs.push({lv:'warn',txt:`${fmtD(s)}: plán je už zamčený a máte směnu – aplikace nabídne výměnu nebo záskok${r.ranked.length?` (${r.ranked.slice(0,3).map(x=>short(P[x])).join(', ')})`:' – nikdo nemůže, rozhodne vedení'}. Do té doby je směna vaše.`})}
@@ -1918,10 +1919,23 @@ function applyWish(pin,s,v,quiet){const p=P[pin],st=storeOf(p),i=dayInfo(st,s);i
       if(!quiet)note('warn',`${full(p)} chce ${WISH_L[v]} ${fmtD(s)} – kolize: ${st.name} by měla jen ${n-1} z ${i.exc} (volno už mají ${off.map(short).join(', ')||'ostatní'}).`);
       const ow=off.filter(c=>wishOf(c.pin,s)),oo=off.filter(c=>!wishOf(c.pin,s));
       return {kolize:true,txt:`${fmtD(s)}: ${ow.length?`volno si dřív přály ${ow.map(short).join(', ')}`:''}${ow.length&&oo.length?'; ':''}${oo.length?`${oo.map(short).join(', ')} ten den nemůže (odpočinek nebo plný fond)`:''} – prodejna by měla jen ${n-1} z ${i.exc}. Přání je uložené jako kolizní, přednost má, kdo zadal dřív.`}}}
+  /* Chci směnu na den, kdy je prodejna už plná (ideální obsazení): nepřidává se člověk navíc. Směnu přenechá kolegyně,
+     která na ten den nemá vlastní „Chci směnu“ (nejvíc hodin proti podílu), a výměnou dostane jinou směnu žadatelky → hodiny obou stejné. */
+  if(v==='S'&&!isW(cur)&&cur!=='D'&&coverage(st,s).length>=i.min){const ym=s.slice(0,7);
+    if(!legalAdd(p,s)){w.kolize=true;w.blk=[];S.wish[pin][s]=w;return {kolize:true,txt:`${fmtD(s)}: směna by porušila odpočinek – požadavek je evidovaný, rozhodne vedoucí.`}}
+    const cands=staffOf(st).filter(c=>c.pin!==pin&&activeIn(c,ym)&&get(c.pin,s)==='S'&&!(wishOf(c.pin,s)&&wishOf(c.pin,s).v==='S'))
+      .sort((x,y)=>mbal(y,ym)-mbal(x,ym));
+    for(const sub of cands){set(sub.pin,s,'');set(pin,s,'S');if(leadMissing(st,s)){set(pin,s,cur);set(sub.pin,s,'S');continue}
+      S.wish[pin][s]=w;S.moved=S.moved||{};S.moved[pin+'|'+s]={from:sub.pin,at:nowTs()};
+      const sw=swapBack(sub.pin,p,s,st);if(sw){S.moved[pin+'|'+s].swap=sw;S.moved[sub.pin+'|'+sw]={from:pin,at:nowTs(),swap:s}}
+      if(!quiet)note('info',`${full(p)} chce směnu ${fmtD(s)} – prodejna je plná, směnu přenechala ${full(sub)}${sw?`, výměnou jde ${short(sub)} ${fmtD(sw)} místo ${short(p)}`:''}.`);
+      return {ok:true,took:sub.pin,swap:sw}}
+    w.kolize=true;w.blk=staffOf(st).filter(c=>c.pin!==pin&&wishOf(c.pin,s)&&wishOf(c.pin,s).v==='S').map(c=>c.pin);S.wish[pin][s]=w;
+    return {kolize:true,txt:`${fmtD(s)}: prodejna je už plná${w.blk.length?` – směnu si dřív vyžádaly ${w.blk.map(c=>short(P[c])).join(', ')}`:''}. Požadavek je evidovaný, když se místo uvolní, dostanete ho.`}}
   S.wish[pin][s]=w;if(cur!==v&&!(v===''&&!isW(cur)&&cur!=='D'&&cur!=='X'))set(pin,s,v);applyMirror(pin,s,v);recheckWishes(st,s);return {ok:true}}
 function recheckWishes(st,s){const i=dayInfo(st,s);
   const list=staffOf(st).map(c=>[c,wishOf(c.pin,s)]).filter(([c,w])=>w&&w.kolize).sort((a,b)=>a[1].seq-b[1].seq);
-  for(const [c,w] of list){if(get(c.pin,s)!=='S'){w.kolize=false;continue}if(coverage(st,s).length-1>=i.exc){set(c.pin,s,w.v);w.kolize=false;note('info',`Kolizní přání ${full(c)} (${WISH_L[w.v]} ${fmtD(s)}) se uvolnilo a je v plánu.`)}}}
+  for(const [c,w] of list){if(w.v==='S')continue;if(get(c.pin,s)!=='S'){w.kolize=false;continue}if(coverage(st,s).length-1>=i.exc){set(c.pin,s,w.v);w.kolize=false;note('info',`Kolizní přání ${full(c)} (${WISH_L[w.v]} ${fmtD(s)}) se uvolnilo a je v plánu.`)}}}
 function wishConflicts(storeId,ym){const out=[];for(const p of PEOPLE){if(storeId&&p.store!==storeId)continue;const W=(S.wish||{})[p.pin]||{};for(const d in W)if(W[d].kolize&&(!ym||d.startsWith(ym)))out.push({p,s:d,w:W[d]})}return out.sort((a,b)=>a.s.localeCompare(b.s)||a.w.seq-b.w.seq)}
 function wishInboxHtml(storeId,escalated){let l=wishConflicts(storeId,S.ym);
   /* vedení firmy vidí v přehledu jen to, co nemá vedoucí, nebo co vedoucí nevyřešila do uzávěrky přání */
