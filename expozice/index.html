@@ -84,9 +84,18 @@ main#main{padding:6px 12px 40px}
   <select id="fStore" aria-label="Prodejna"><option value="">Všechny prodejny</option></select>
   <label><input type="checkbox" id="fMine"> Jen moje</label>
   <label><input type="checkbox" id="fDone"> Ukázat hotové (30 dní)</label>
+  <span class="userbar"><span id="who"></span><button id="out" type="button">Odhlásit</button></span>
   <div class="legend"><span class="lg s-red">Po termínu / čeká 14+ dní</span><span class="lg s-or">Termín do 2 dní</span><span class="lg s-bl">Řeší se</span><span class="lg s-gr">Vystaveno</span></div>
 </nav>
 <div id="note">Načítám data…</div>
+<style>
+#login{position:fixed;inset:0;background:var(--co);display:none;align-items:center;justify-content:center;z-index:20;padding:16px}#login.open{display:flex}
+#lform{background:var(--card);border-radius:16px;padding:24px;width:100%;max-width:340px;display:grid;gap:12px;text-align:center}
+#lform h2{font-size:22px}#pin{font-size:28px;text-align:center;letter-spacing:.4em;min-height:56px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+#lerr{color:var(--red);font-size:14px;min-height:1em}
+.userbar{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mut);margin-left:auto}.userbar button{min-height:34px;font-size:14px;padding:0 10px}
+</style>
+<div id="login"><form id="lform"><div class="logo" style="margin:auto"><b>NEJČI</b><i>NÁBYTEK</i></div><h2>Expozice – co chybí</h2><label for="pin" style="color:var(--mut);font-size:14px">Zadej svůj PIN</label><input id="pin" inputmode="numeric" autocomplete="off" maxlength="8" required><div id="lerr"></div><button class="pri" type="submit">Přihlásit</button></form></div>
 
 <style>
 main{padding:10px max(4vw,16px) 48px;max-width:1400px;margin:auto}
@@ -202,7 +211,7 @@ function tone(it){
   if(due&&dd(due,t)<=2)return"or";
   return"bl";
 }
-const nm=id=>id?(names[id]||"…"):"";
+const nm=id=>id?(names[id]||id):"";
 const asA=it=>(Array.isArray(it.assignees)?it.assignees:(it.assignee?[it.assignee]:[])).map(x=>x==="Tomáš HLLR"?"Tomáš Haller":x).filter(x=>RES.includes(x));
 const asn=it=>asA(it).join(", ");
 $("#iWhy").innerHTML=WHY.map(w=>`<label><input type="radio" name="why" value="${esc(w)}">${esc(w)}</label>`).join("")+'<label><input type="radio" name="why" value="">Nic nečeká</label>';
@@ -283,7 +292,7 @@ function openDlg(it){
   editId=it?it.id:null;$("#err").textContent="";
   $("#dTitle").textContent=it?"Detail položky":"Nahlásit chybějící zboží";
   const d=new Date();d.setDate(d.getDate()+7);
-  $("#iStore").value=it?it.store:($("#fStore").value||STORES[0]);
+  $("#iStore").value=it?it.store:(myStore||$("#fStore").value||STORES[0]);
   $("#iWhat").value=it?it.what:"";$("#iKind").value=it?it.kind:"Doplnit na expozici";$("#iPrio").value=it?it.prio:"n";
   $("#iDue").value=it?it.due:ymd(d);$("#iNote").value=it?it.note||"":"";fillAs(it?asA(it):[]);setWhy(it&&WHY.includes(it.why)?it.why:"");$("#iWhyN").value=it?it.whyNote||"":"";
   $("#whyL").textContent=it&&tone(it)==="red"?"Proč to čeká (povinné)":"Proč to čeká";
@@ -326,7 +335,7 @@ $("#form").onsubmit=async e=>{
       base.log=log.slice(-40);await db.collection("items").doc(editId).update(base);}
     else{await db.collection("items").add({...base,status:"new",createdBy:me||"",createdAt:Date.now(),doneAt:0,log:[{t:Date.now(),by:me||"",s:"Nahlášeno"}]});}
     close();
-  }catch(er){$("#err").textContent=er&&er.code==="invalid_argument"?"Nemáš oprávnění zapisovat – požádej o přístup Přispěvatel.":"Uložení se nepovedlo, zkus to znovu.";}
+  }catch(er){$("#err").textContent=(er&&er.msg)||"Uložení se nepovedlo, zkus to znovu.";}
   $("#save").disabled=false;
 };
 $("#del").onclick=async()=>{
@@ -347,32 +356,25 @@ $("#main").onclick=e=>{
 };
 new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true});
 render();
-(async()=>{
-  if(!window.claude||!claude.use){
-    const SEED=[{"id": "6pt5ijroed983phg6yqh", "assignee": "", "assignees": ["Roman Kapusňak", "Simona Pavlíčková"], "createdAt": 1796389533685, "createdBy": "V", "doneAt": 0, "due": "2026-12-11", "kind": "Doplnit na expozici", "log": [{"by": "V", "s": "Nahlášeno", "t": 1796389533685}], "note": "", "prio": "h", "status": "new", "store": "Brno", "updatedAt": 1796389956050, "what": "Dovézt 2 komody Halmar + Dobbiacco - Mc Akc - poskládat", "why": "Čeká na rozvoz / auto", "whyNote": "čeká na složení"}, {"id": "alnzllawhmoh83thsfgy", "assignee": "", "assignees": ["Roman Kapusňak", "Simona Pavlíčková"], "createdAt": 1796389815817, "createdBy": "V", "doneAt": 0, "due": "2026-12-18", "kind": "Doplnit na expozici", "log": [{"by": "V", "s": "Nahlášeno", "t": 1796389815817}, {"by": "V", "s": "Řeší: Roman Kapusňak, Simona Pavlíčková", "t": 1796391305847}], "note": "", "prio": "n", "status": "new", "store": "České Budějovice", "updatedAt": 1796391305846, "what": "Poslat 2 komody z Halmaru, jednu odvézt + obrazy 4 ke komodám ,Asenzo, Solari + 2 nové", "why": "", "whyNote": ""}, {"id": "ifhdt3l0hf5s9rdlfxpf", "assignee": "", "assignees": ["Roman Kapusňak", "Simona Pavlíčková"], "createdAt": 1796389673040, "createdBy": "V", "doneAt": 0, "due": "2026-12-15", "kind": "Doplnit na expozici", "log": [{"by": "V", "s": "Nahlášeno", "t": 1796389673040}], "note": "", "prio": "n", "status": "new", "store": "Olomouc Haná", "updatedAt": 1796389673040, "what": "dovézt Martine pravá v akční kůži", "why": "", "whyNote": ""}, {"id": "z8dqhwyv49r5udpqiuxb", "assignee": "", "assignees": ["Roman Kapusňak", "Simona Pavlíčková"], "createdAt": 1796386870199, "createdBy": "V", "doneAt": 0, "due": "2026-12-09", "kind": "Doplnit na expozici", "log": [{"by": "V", "s": "Nahlášeno", "t": 1796386870199}], "note": "Má se vézt ve středu 9.12. 2026", "prio": "h", "status": "new", "store": "Praha MODO", "updatedAt": 1796389303120, "what": "vystavit 2 komody  Solari Halmar z expo Opava-nízkou a vyšší , Arline na prodejnu", "why": "Čeká na rozvoz / auto", "whyNote": ""}];
-    const K="nejci_expozice_v1";let data;
-    try{data=JSON.parse(localStorage.getItem(K)||"null")}catch(e){}
-    if(!Array.isArray(data))data=SEED;
-    const subs=[];const save=()=>{try{localStorage.setItem(K,JSON.stringify(data))}catch(e){}const snap={docs:data.map(o=>({id:o.id,exists:true,data:()=>{const{id,...r}=o;return r}})),metadata:{fromCache:false}};subs.forEach(f=>f(snap))};
-    db={collection:()=>({onSnapshot:(cb)=>{subs.push(cb);setTimeout(save,0);return()=>{}},add:async o=>{data.push({id:Math.random().toString(36).slice(2,12),...o});save()},doc:id=>({update:async o=>{const i=data.findIndex(x=>x.id===id);if(i>=0)data[i]={...data[i],...o};save()},delete:async()=>{data=data.filter(x=>x.id!==id);save()}})})};
-    me="V";names.V="Vladan Kupka";boss=true;
-    $("#note").textContent="Ukázková verze – změny se ukládají jen v tomto prohlížeči, ostatní je neuvidí.";
-    db.collection("items").onSnapshot(s=>{items=s.docs.map(d=>({id:d.id,...d.data()}));render()});
-    return;
-  }
-  user=await claude.use("user");
-  if(user){try{me=await user.id()}catch(e){}try{boss=!!(await user.isOwner())}catch(e){}try{const c=await user.can("data.write");if(c===false)canW=false}catch(e){}
-    if(!canW){$("#addBtn").hidden=true}
-    loadPeople();}
-  db=await claude.use("db");
-  if(!db){$("#note").textContent="Úložiště není dostupné – přihlas se na claude.ai.";return}
-  const tmr=setTimeout(()=>{$("#note").textContent="Data se zatím nedaří načíst – zkontroluj připojení."},10000);
-  db.collection("items").onSnapshot(s=>{
-    items=s.docs.filter(d=>d.exists).map(d=>({id:d.id,...d.data()})).filter(i=>i.store&&i.what);
-    if(!s.metadata.fromCache){clearTimeout(tmr);$("#note").textContent=canW?"":"Máš přístup jen ke čtení."}
-    render();resolveNames();
-  },er=>{clearTimeout(tmr);$("#note").textContent="Spojení s úložištěm se přerušilo – obnov stránku."});
-})();
+const API="https://nejci-expopzice.kupka-vladan.workers.dev";
+let PIN="";try{PIN=localStorage.getItem("exp_pin")||""}catch(e){}
+let role="",myStore="";
+async function call(m,p,b){const r=await fetch(API+p,{method:m,headers:{"Content-Type":"application/json","X-PIN":PIN},body:b?JSON.stringify(b):undefined});const d=await r.json().catch(()=>({}));if(r.status===401&&p!=="/login"){logout();throw{code:"auth"}}if(!r.ok)throw{code:r.status===403?"invalid_argument":"x",msg:d.error};return d}
+const subs=[];let timer=null;
+async function refresh(){try{const d=await call("GET","/items");items=(d.items||[]).filter(i=>i.store&&i.what);$("#note").textContent="";render()}catch(e){if(e.code!=="auth")$("#note").textContent="Data se nepodařilo načíst – zkontroluj připojení."}}
+db={collection:()=>({add:async o=>{await call("POST","/items",o);await refresh()},doc:id=>({update:async o=>{await call("PUT","/items/"+id,o);await refresh()},delete:async()=>{await call("DELETE","/items/"+id);await refresh()}})})};
+function logout(){PIN="";try{localStorage.removeItem("exp_pin")}catch(e){}clearInterval(timer);$("#login").classList.add("open")}
+async function login(p){PIN=p;try{const w=await call("POST","/login");me=w.name;names[me]=w.name;role=w.role;myStore=w.store||"";boss=role==="admin";
+  try{localStorage.setItem("exp_pin",p)}catch(e){}
+  $("#login").classList.remove("open");$("#who").textContent=w.name;
+  if(role==="prodejna"){$("#fStore").value=myStore;$("#iStore").disabled=true}
+  $("#del").style.display=boss?"":"none";
+  await refresh();clearInterval(timer);timer=setInterval(refresh,30000);
+ }catch(e){PIN="";$("#lerr").textContent=e.msg||"Nepodařilo se přihlásit.";$("#pin").value="";$("#pin").focus()}}
+$("#lform").onsubmit=e=>{e.preventDefault();$("#lerr").textContent="";login($("#pin").value.trim())};
+$("#out").onclick=logout;
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&PIN)refresh()});
+if(PIN)login(PIN);else{$("#login").classList.add("open");$("#note").textContent=""}
 }
 </script>
 </body>
