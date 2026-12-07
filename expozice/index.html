@@ -172,7 +172,7 @@ tr[data-id]{cursor:pointer}
     <fieldset class="f chk"><legend id="whyL">Proč to čeká</legend><div id="iWhy" class="opts"></div></fieldset>
     <label class="f"><span id="whyNL">Poznámka k čekání (nepovinné)</span><input id="iWhyN" maxlength="200" placeholder="např. jede s úterním rozvozem do Brna"></label>
     <label class="f"><span>Poznámka</span><textarea id="iNote" rows="1" maxlength="600"></textarea></label>
-    <div id="stWrap" hidden><span class="f"><span>Stav</span></span><div class="steps" id="steps"></div><div style="font-size:13px;color:var(--mut);margin-top:4px">„Vystaveno“ potvrzuje prodejna – jiný člověk než ten, kdo označil „Dodáno“. Vladan může uzavřít kdykoli.</div></div>
+    <div id="stWrap" hidden><span class="f"><span>Stav</span></span><div class="steps" id="steps"></div><div style="font-size:13px;color:var(--mut);margin-top:4px">„Vystaveno“ potvrzuje prodejna – jiný člověk než ten, kdo označil „Dodáno“. Vedoucí a řešitelé mohou uzavřít kdykoli.</div></div>
     <div class="log" id="log" hidden></div>
     <div id="err"></div>
     <div class="acts"><button type="button" id="del" class="danger" hidden>Smazat</button><button type="button" id="cancel">Zavřít</button><button type="submit" class="pri" id="save">Uložit</button></div>
@@ -326,7 +326,7 @@ $("#form").onsubmit=async e=>{
   $("#save").disabled=true;
   try{
     if(editId){const log=[...(old.log||[])];
-      if(st&&st!==old.status){log.push({t:Date.now(),by:me||"",s:SL[st]+(st==="done"&&boss&&old.status!=="deliv"?" (uzavřel Vladan)":"")});base.status=st;base.doneAt=st==="done"?Date.now():0}
+      if(st&&st!==old.status){log.push({t:Date.now(),by:me||"",s:SL[st]+(st==="done"&&boss?" (uzavřel "+me+")":"")});base.status=st;base.doneAt=st==="done"?Date.now():0}
       if(base.assignees.join(", ")!==asn(old)){log.push({t:Date.now(),by:me||"",s:"Řeší: "+(base.assignees.join(", ")||"nikdo")})}
       if(base.due!==old.due){log.push({t:Date.now(),by:me||"",s:"Termín: "+fmt(old.due)+" → "+fmt(base.due)})}
       if(base.what!==old.what||base.store!==old.store){log.push({t:Date.now(),by:me||"",s:"Upraveno: "+base.store+" – "+base.what})}
@@ -364,7 +364,7 @@ const subs=[];let timer=null;
 async function refresh(){try{const d=await call("GET","/items");items=(d.items||[]).filter(i=>i.store&&i.what);$("#note").textContent="";render()}catch(e){if(e.code!=="auth")$("#note").textContent="Data se nepodařilo načíst – zkontroluj připojení."}}
 db={collection:()=>({add:async o=>{await call("POST","/items",o);await refresh()},doc:id=>({update:async o=>{await call("PUT","/items/"+id,o);await refresh()},delete:async()=>{await call("DELETE","/items/"+id);await refresh()}})})};
 function logout(){PIN="";try{localStorage.removeItem("exp_pin")}catch(e){}clearInterval(timer);$("#login").classList.add("open")}
-async function login(p){PIN=p;try{const w=await call("POST","/login");me=w.name;names[me]=w.name;role=w.role;myStore=w.store||"";boss=role==="admin";
+async function login(p){PIN=p;try{const w=await call("POST","/login");me=w.name;names[me]=w.name;role=w.role;myStore=w.store||"";boss=role==="admin"||role==="resitel";
   try{localStorage.setItem("exp_pin",p)}catch(e){}
   $("#login").classList.remove("open");$("#who").textContent=w.name;
   if(role==="prodejna"){$("#fStore").value=myStore;$("#iStore").disabled=true}
