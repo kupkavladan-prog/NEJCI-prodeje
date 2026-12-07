@@ -1072,7 +1072,7 @@ function renderSellerApp(){const p=P[S.pin],st=storeOf(p),ym=S.ym,pl=planned(p,y
 function fitCal(){const nc=document.querySelector('.napp .ncal');if(!nc)return;const t=nc.getBoundingClientRect().top+window.scrollY;const wd=nc.querySelector('.wd');nc.parentElement.style.setProperty('--top',Math.round(t+(wd?wd.offsetHeight:18)+14)+'px')}
 window.addEventListener('resize',()=>{clearTimeout(fitCal.t);fitCal.t=setTimeout(fitCal,150)});
 function openWho(){const g=STORES.map(st=>{const l=staffOf(st).filter(c=>activeIn(c,S.ym));return l.length?`<div><small class="muted">${esc(st.name)}</small><div class="row" style="flex-wrap:wrap;gap:6px;margin-top:4px">${l.map(c=>`<button class="kchip" data-act="whoPick" data-v="${c.pin}">${esc(full(c))}</button>`).join('')}</div></div>`:''}).join('');
-  openSheetH('Kdo jste?',`<small class="muted">Prototyp – vyberte své jméno. V ostré verzi se přihlásíte PINem. Změnit jde později v menu ☰ → Testovací ovládání.</small>${g}`)}
+  openSheetH('Kdo jste?',`<small class="muted">Prototyp – vyberte své jméno. V ostré verzi se přihlásíte PINem. Změnit jde kdykoli v menu ☰ → Změnit jméno.</small>${g}`)}
 function openSheetH(title,html){$('pane').innerHTML=`<div class="row between"><h3>${title}</h3><button class="btn sm" data-act="closeSheet">Zavřít</button></div>${html}`;$('sheet').hidden=false}
 const dmi=(e,t,a,sub)=>`<button class="mi" data-act="dm" data-v="${a}"><span class="e">${e}</span><span><b>${t}</b>${sub?`<br><small class="muted">${esc(sub)}</small>`:''}</span></button>`;
 function openDrw(){const p=P[S.pin],st=storeOf(p);let d=$('drw');if(!d){d=document.createElement('div');d.id='drw';d.className='drw';d.hidden=true;document.body.appendChild(d);d.addEventListener('click',e=>{if(e.target===d)d.hidden=true})}
@@ -1085,10 +1085,11 @@ function openDrw(){const p=P[S.pin],st=storeOf(p);let d=$('drw');if(!d){d=docume
     ${dmi('📊','Můj měsíc','mymonth','hodiny, saldo, spravedlivý podíl')}
     ${p.lead?dmi('👥','Dohled vedoucí','lead','preference týmu, kolize, úpravy plánu'):''}<hr>
     ${dmi(th==='dark'?'🌙':th==='light'?'☀️':'🌓',`Vzhled: ${th==='dark'?'tmavý':th==='light'?'světlý':'podle telefonu'}`,'theme','klepnutím změníte')}
+    ${dmi('👤','Nejste '+esc(short(p))+'? Změnit jméno','who','když jste omylem vybrali jinou osobu')}
     ${dmi('🧪','Testovací ovládání','proto','jen pro prototyp – přepnout osobu, vedení')}</div>`;
   d.hidden=false}
 /* ===== Preference „Jak chci pracovat“ – aplikace podle nich sestaví návrh směn ===== */
-const PREF_BLK={'1-2':[1,2],'3-4':[3,4],'5-6':[5,6],'7':[6,7]};
+const PREF_BLK={'1-2':[1,2],'2-3':[2,3],'3-4':[3,4],'5-6':[5,6],'7':[6,7]};
 const prefOf=pin=>(S.pref||{})[pin]||{};
 const hasPref=x=>!!(x&&(x.blk||x.wk||x.hrs||(x.avoid&&x.avoid.length)||(x.no&&x.no.length)));
 function prefSummary(p){const x=prefOf(p.pin);const a=[];if(x.blk)a.push(`${x.blk.replace('-','–')} dní v kuse`);if(x.wk)a.push(x.wk>=9?'víkendy klidně všechny':`max ${x.wk} víkend${x.wk===1?'':'y'} v měsíci`);
@@ -1123,7 +1124,7 @@ function openPref(){const p=P[S.pin],st=storeOf(p),x={...prefOf(p.pin)};$('pane'
   const rep=ym?prefReport(p,ym):null;const fz=ym?wkFeas(st,ym):null;
   openSheetH('⚙️ Jak chci pracovat',`<small class="muted">Aplikace podle toho sestaví návrh směn na otevřené měsíce. Vaše požadavky (volno, nemůžu, dovolená) mají vždy přednost. Když se přání kolegyň nedají splnit všem, aplikace je rozdělí spravedlivě.</small>
     ${st.fmt==='DESIGN'&&staffOf(st).length<=2?'<div class="note"><span>Na DESIGNu se střídáte ve dvojici podle rytmu prodejny (5-2 / 4-3). Preference uvidí vedení a podle nich může rytmus upravit.</span></div>':''}
-    <div class="pfq"><b>Kolik dní v kuse chci pracovat</b><div class="row">${ch('blk','','Nezáleží')}${ch('blk','1-2','1–2')}${ch('blk','3-4','3–4')}${ch('blk','5-6','5–6')}${ch('blk','7','7')}</div></div>
+    <div class="pfq"><b>Kolik dní v kuse chci pracovat</b><div class="row">${ch('blk','','Nezáleží')}${ch('blk','1-2','1–2')}${ch('blk','2-3','2–3')}${ch('blk','3-4','3–4')}${ch('blk','5-6','5–6')}${ch('blk','7','7')}</div></div>
     <div class="pfq"><b>Kolik víkendů v měsíci (So / Ne)</b><div class="row">${ch('wk','','Nezáleží')}${ch('wk',1,'Max 1')}${ch('wk',2,'Max 2')}${ch('wk',3,'Max 3')}${ch('wk',9,'Klidně všechny')}</div></div>
     <div class="pfq"><b>Dny, kdy raději nepracuji</b><div class="row">${[1,2,3,4,5,6,0].map(d=>ch('avoid',d,DN[d])).join('')}</div></div>
     <div class="pfq" style="border:1px solid var(--line);border-radius:var(--r);padding:8px 10px"><b>Dny, kdy NEMŮŽU pracovat (pravidelně)</b><small class="muted">Např. škola každé pondělí na půl roku. Aplikace vás na tyto dny nenaplánuje ani neosloví na záskok. Vedení to uvidí.</small>
@@ -1169,7 +1170,7 @@ function openAddForm(t,s){const p=P[S.pin];s=s||($('pane').dataset.s)||(S.today>
   pn.innerHTML=`<div class="row between"><h3>${RQ_E[t]} ${RQ_L[t]}</h3><button class="btn sm" data-act="nAdd" data-s="${s}">‹ Zpět</button></div>
     <div class="form"><label>Od<input type="date" id="naFrom" value="${s}" min="${S.today}" max="2027-12-31"></label><label>Do (včetně)<input type="date" id="naTo" value="${s}" min="${S.today}" max="2027-12-31"></label>
     ${t==='L'?`<label class="row"><input type="checkbox" id="naFull"> celý den</label><label>Čas od<input type="time" id="naLf" value="09:00" step="900"></label><label>Čas do<input type="time" id="naLt" value="11:00" step="900"></label>`:''}</div>
-    ${RQ_WHY[t]?`<div><small class="muted">Důvod${t==='S'?' (pádný)':''}:</small><div class="row">${RQ_WHY[t].map(x=>`<button class="opt" data-act="nWhy" data-v="${esc(x)}" aria-pressed="false">${esc(x)}</button>`).join('')}</div></div>`:''}
+    ${RQ_WHY[t]?`<div><small class="muted">${t==='S'?'Důvod (pádný):':'Důvod – nepovinné, nemusíte uvádět:'}</small><div class="row">${RQ_WHY[t].map(x=>`<button class="opt" data-act="nWhy" data-v="${esc(x)}" aria-pressed="false">${esc(x)}</button>`).join('')}</div></div>`:''}
     <label class="form" style="display:block">Poznámka (nepovinné)<input type="text" id="naNote" placeholder="${t==='D'?'např. prázdniny dětí':'krátce'}" style="width:100%"></label>
     <div class="prev" id="naPrev"></div>
     <div class="row"><button class="btn primary" data-act="nSave">${t==='D'?'Odeslat žádost':'Uložit'}</button><button class="btn" data-act="closeSheet">Zrušit</button></div>
@@ -1181,7 +1182,7 @@ function readAdd(){const pn=$('pane');const a=($('naFrom')||{}).value||'';let b=
   return {t,a,b,o:{why:pn.dataset.why||((t==='X'||t==='S')&&nt?'Jiné':''),note:nt,lf:($('naLf')||{}).value,lt:($('naLt')||{}).value,full:!!($('naFull')||{}).checked}}}
 function checkAdd(x){if(!x.a)return 'Vyberte datum';if(x.a<S.today)return 'Datum je v minulosti';if(!inYear(x.a)||!inYear(x.b))return 'Prototyp plánuje rok 2027';
   if(rangeDays(x.a,x.b).length>62)return 'Najednou nejvýš 2 měsíce';if(x.t==='L'&&!x.o.full&&(!x.o.lf||!x.o.lt||x.o.lt<=x.o.lf))return 'Zadejte čas od–do';
-  if((x.t==='X'||x.t==='S')&&!x.o.why)return 'Vyberte důvod';return ''}
+  if(x.t==='S'&&!x.o.why)return 'Vyberte důvod';return ''}
 function previewAdd(){const el=$('naPrev');if(!el)return;const x=readAdd();const er=checkAdd(x);if(er&&er!=='Vyberte důvod'){el.innerHTML=`<small>${esc(er)}</small>`;return}
   const snap=JSON.stringify(S);let res;try{res=commitReq(S.pin,x.t,x.a,x.b,x.o)}catch(e){console.error(e);res={msgs:[{lv:'bad',txt:'Náhled se nepodařil'}]}}finally{S=JSON.parse(snap);SV++}
   el.innerHTML=`<b>Co to způsobí</b><ul class="issues">${res.msgs.map(m=>`<li><span class="dot ${m.lv}"></span><span>${esc(m.txt)}</span></li>`).join('')}</ul>${er?`<small style="color:var(--warn);font-weight:600">⚠ ${esc(er)}${er==='Vyberte důvod'?' – klepněte na jeden z důvodů výše, nebo ho napište do poznámky':''}</small>`:''}`}
@@ -2329,6 +2330,7 @@ document.addEventListener('click',e=>{
         <div class="prev">Když se směny, které prodejna tento měsíc potřebuje, rozdělí mezi všechny podle úvazku, vychází na vás <b>${fmtH(Math.round(fs*2)/2)}</b> (spravedlivý podíl). Naplánováno máte <b>${fmtH(pl.total)}</b>. ${Math.abs(pl.total-fs)<8?'Máte to vyrovnané s kolegyněmi.':pl.total<fs?`To je o ${fmtH(Math.round((fs-pl.total)*2)/2)} méně než kolegyně – v dalším měsíci dostanete víc.`:`To je o ${fmtH(Math.round((pl.total-fs)*2)/2)} víc než kolegyně (asi ${Math.max(1,Math.round((pl.total-fs)/((p.uv||40)/5)))} směna navíc) – v dalším měsíci dostanete méně.`} Do fondu ${fmtH(fond(p,ym))} zbývá ${fmtH(Math.max(0,fond(p,ym)-pl.total))} – ty se doplní záskoky, akcemi a extra prací, nebo zůstanou v mínusu.<br>${esc(prefReport(p,ym).txt)}</div>${(()=>{const st2=storeOf(p);const a=wkStats(st2,MONTHS[0][0]+'-01',S.today<'2027-01-01'?'2027-01-01':S.today)[p.pin],b=wkStats(st2,MONTHS[0][0]+'-01',MONTHS[MONTHS.length-1][0]+'-31')[p.pin];
         return a&&b?`<div class="prev"><b>Víkendy letos</b> (So + Ne): zatím ${a.w}, podle plánu za celý rok ${b.w} – spravedlivý podíl ${String(Math.round(b.exp*10)/10).replace('.',',')}. ${Math.abs(b.d)<=2?'Máte to vyrovnané s kolegyněmi.':b.d>0?'Máte víc než podíl – v dalších měsících dostanete víkendů méně.':'Máte méně než podíl – v dalších měsících dostanete víkendů víc.'}</div>`:''})()}`);return}
     if(v==='lead'){openSheetH('👥 Dohled vedoucí',`<h4 style="margin:0">Jak chce tým pracovat</h4>${prefTableHtml(st,S.ym)}${leaderPanel(p)}<div class="row"><button class="btn" data-act="toOld">Upravit plán prodejny (štětec)</button></div>`);return}
+    if(v==='who'){if(dw)dw.hidden=true;openWho();return}
     if(v==='proto'){document.body.classList.toggle('showproto');S.protoOpen=true;render();window.scrollTo(0,0);return}
     return}
   if(a==='pf'){const pn=$('pane');const x=JSON.parse(pn.dataset.pref||'{}');const k=b.dataset.k;let v=b.dataset.v;
