@@ -7,7 +7,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@400;500&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Syne:wght@700;800&family=DM+Mono:wght@400;500&display=swap');
 
   :root {
   --bg: #0a0c10;
@@ -25,7 +25,8 @@
   * { margin: 0; padding: 0; box-sizing: border-box; }
 
   body {
-    font-family: 'Syne', sans-serif;
+    font-family: 'Inter', system-ui, sans-serif;
+    font-feature-settings: 'tnum' 1;
     background: var(--bg);
     color: var(--text);
     min-height: 100vh;
@@ -38,8 +39,8 @@
     position: fixed;
     inset: 0;
     background-image: 
-      linear-gradient(rgba(0,229,160,0.03) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(0,229,160,0.03) 1px, transparent 1px);
+      linear-gradient(rgba(255,255,255,0.015) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.015) 1px, transparent 1px);
     background-size: 40px 40px;
     pointer-events: none;
     z-index: 0;
@@ -54,7 +55,8 @@
   }
 
   header {
-    padding: 40px 0 32px;
+    padding: 24px 0 20px;
+    align-items: center !important;
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
@@ -65,18 +67,19 @@
   }
 
   .logo-area h1 {
-    font-size: clamp(1.8rem, 4vw, 2.8rem);
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(1.15rem, 2vw, 1.5rem);
     font-weight: 800;
-    letter-spacing: -0.04em;
-    line-height: 1;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
   }
   .logo-area h1 span { color: var(--accent); }
   .logo-area p {
     font-family: 'DM Mono', monospace;
     font-size: 0.72rem;
     color: var(--muted);
-    margin-top: 8px;
-    letter-spacing: 0.12em;
+    margin-top: 6px;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
   }
 
@@ -100,12 +103,19 @@
     transition: all 0.2s;
     outline: none;
   }
-  select:hover, button:hover { border-color: var(--accent); color: var(--accent); }
-  button.active { background: var(--accent); color: #000; border-color: var(--accent); font-weight: 600; }
+  select:hover, button:hover { border-color: #3a4256; color: #fff; }
+  button.active { background: #232838; color: #fff; border-color: #3a4256; font-weight: 600; }
+  .btn-primary { background: var(--accent) !important; color: #000 !important; border-color: var(--accent) !important; font-weight: 700; }
+  .btn-primary:hover { filter: brightness(1.08); }
+  .nav-btn { background: transparent; }
+  .data-toggle { position: relative; }
+  .data-toggle .dot-warn { display:none; position:absolute; top:6px; right:6px; width:7px; height:7px; border-radius:50%; background: var(--accent2); }
+  .data-toggle.warn .dot-warn { display:block; }
+  .import-section.collapsed { display: none; }
 
   .kpi-row {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    grid-template-columns: repeat(4, 1fr);
     gap: 16px;
     margin-bottom: 28px;
   }
@@ -119,7 +129,7 @@
     overflow: hidden;
     transition: border-color 0.2s;
   }
-  .kpi:hover { border-color: var(--accent); }
+  .kpi:hover { border-color: #2a3040; }
   .kpi::before {
     content: '';
     position: absolute;
@@ -135,8 +145,9 @@
     letter-spacing: 0.1em;
   }
   .kpi .value {
-    font-size: 1.7rem;
-    font-weight: 800;
+    font-size: 1.6rem;
+    font-weight: 700;
+    white-space: nowrap;
     letter-spacing: -0.03em;
     margin-top: 4px;
   }
@@ -147,6 +158,20 @@
   }
   .kpi .delta.up { color: var(--accent); }
   .kpi .delta.down { color: var(--accent2); }
+  .kpi .delta.neutral { color: var(--muted); }
+  .kpi::before { display: none; }
+  .kpi.hero { grid-column: span 2; display:flex; flex-direction:column; justify-content:center; }
+  .kpi.hero::before { display:block; height:3px; }
+  .kpi.hero.down::before { background: linear-gradient(90deg, var(--accent2), transparent); }
+  .kpi.hero .hero-row { display:flex; align-items:baseline; gap:18px; flex-wrap:wrap; margin-top:6px; }
+  .kpi.hero .value { font-size: 2.3rem; margin-top:0; }
+  .kpi.hero .hero-delta { font-size: 1.9rem; font-weight: 800; letter-spacing:-0.02em; }
+  .kpi.hero .hero-delta.up { color: var(--accent); }
+  .kpi.hero .hero-delta.down { color: var(--accent2); }
+  .kpi.hero .hero-sub { font-family:'DM Mono',monospace; font-size:0.72rem; color:var(--muted); margin-top:6px; }
+  .kpi .value small { font-size: 0.55em; font-weight: 600; color: var(--muted); margin-left: 4px; }
+  @media (max-width: 900px) { .kpi-row { grid-template-columns: 1fr 1fr !important; } }
+  @media (max-width: 600px) { .kpi-row { grid-template-columns: 1fr !important; } .kpi.hero { grid-column: span 1; } }
 
   .main-grid {
     display: grid;
@@ -257,7 +282,7 @@
     transition: all 0.15s;
   }
   .month-tab:hover { color: var(--text); border-color: var(--muted); }
-  .month-tab.active { background: var(--accent); color: #000; border-color: var(--accent); }
+  .month-tab.active { background: #e8eaf0; color: #000; border-color: #e8eaf0; }
 
   table {
     width: 100%;
@@ -318,7 +343,8 @@
 
   /* Quarterly section */
   .quarterly-section {
-    margin-top: 20px;
+    position: relative; z-index: 1;
+    max-width: 1400px; width: calc(100% - 48px); margin: 20px auto 60px;
   }
   .quarterly-header {
     display: flex;
@@ -392,7 +418,7 @@
     transition: all 0.15s;
   }
   .q-tab:hover { color: var(--text); border-color: var(--muted); }
-  .q-tab.active { background: var(--accent3); color: #fff; border-color: var(--accent3); }
+  .q-tab.active { background: #e8eaf0; color: #000; border-color: #e8eaf0; }
   .q-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
@@ -550,10 +576,10 @@
   .entry-controls { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; align-items: center; }
   .entry-controls select { flex-shrink: 0; }
   .open-entry-btn {
-    background: linear-gradient(135deg, var(--accent) 0%, #00b87a 100%);
-    color: #000;
-    border: none;
-    font-weight: 700;
+    background: var(--card);
+    color: var(--text);
+    border: 1px solid var(--border);
+    font-weight: 600;
     padding: 10px 20px;
     border-radius: 8px;
     cursor: pointer;
@@ -607,7 +633,7 @@
     border:1px solid var(--border); padding:7px 12px; border-radius:8px; cursor:pointer; outline:none;
   }
   .ytd-ctrl button:hover { border-color: var(--accent); }
-  .ytd-ctrl button.on { background:var(--accent); color:#000; border-color:var(--accent); font-weight:700; }
+  .ytd-ctrl button.on { background:#232838; color:#fff; border-color:#3a4256; font-weight:700; }
   .ytd-ctrl label { font-family:'DM Mono',monospace; font-size:0.68rem; color:var(--muted); }
   .ytd-kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:14px; margin-bottom:18px; }
   .ytd-grid { display:grid; grid-template-columns:1.15fr 1fr; gap:18px; margin-bottom:18px; }
@@ -629,7 +655,7 @@
   <header>
     <div class="logo-area">
       <h1>NEJČI nábytek <span>/</span> přehled prodejů</h1>
-      <p>Měsíční porovnání · Rok/rok analýza</p>
+      <p>Měsíční porovnání · meziroční analýza</p>
       <p id="syncStatus" style="font-family:'DM Mono',monospace;font-size:0.65rem;margin-top:4px;min-height:14px"></p>
       <p id="lastUpdated" style="font-family:'DM Mono',monospace;font-size:0.65rem;color:var(--muted);margin-top:2px"></p>
     </div>
@@ -639,10 +665,11 @@
         <option value="line">Trend — čárový</option>
         <option value="bar">Sloupcový</option>
       </select>
-      <button id="allStoresBtn" class="active" onclick="selectAllStores()">Všechny prodejny</button>
-      <button class="open-entry-btn" onclick="openEntryModal()">✏️ Zadat výsledky</button>
-      <button class="open-entry-btn" onclick="document.getElementById('ytd-anchor').scrollIntoView({behavior:'smooth'})" style="background:linear-gradient(135deg,var(--accent),#00b37e);color:#000">📊 Meziročně</button>
-      <button class="open-entry-btn" onclick="document.getElementById('premie-anchor').scrollIntoView({behavior:'smooth'})" style="background:linear-gradient(135deg,var(--accent3),#9b59b6)">🏆 Prémie</button>
+      <button id="allStoresBtn" class="active" onclick="selectAllStores()">Všechna střediska</button>
+      <button class="nav-btn" onclick="document.getElementById('ytd-anchor').scrollIntoView({behavior:'smooth'})">Meziročně</button>
+      <button class="nav-btn" onclick="document.getElementById('premie-anchor').scrollIntoView({behavior:'smooth'})">Prémie</button>
+      <button class="open-entry-btn" onclick="openEntryModal()">Zadat výsledky</button>
+      <button id="dataToggle" class="data-toggle" onclick="toggleDataPanel()">Správa dat ▾<span class="dot-warn"></span></button>
     </div>
   </header>
 
@@ -655,7 +682,7 @@
       <div class="entry-controls">
         <select id="entryYear" onchange="updateModalTitle()"></select>
         <select id="entryMonth" onchange="updateModalTitle()"></select>
-        <button class="btn-cancel" onclick="fillFromLastYear()">📋 Doplnit z min. roku</button>
+        <button class="btn-cancel" onclick="fillFromLastYear()">Doplnit z min. roku</button>
       </div>
       <div class="entry-grid" id="entryGrid"></div>
       <div class="entry-hint">Prázdná pole = 0. Oddělujte tisíce tečkou nebo mezerou.</div>
@@ -666,14 +693,14 @@
     </div>
   </div>
 
-  <div class="import-section">
-    <p>📂 Záloha dat — exportujte před zavřením, importujte při příštím otevření.</p>
-    <button id="exportBtn" onclick="exportData()" style="background:var(--accent);color:#000;border-color:var(--accent);font-weight:700">⬇ Exportovat zálohu</button>
+  <div class="import-section collapsed" id="dataPanel">
+    <p>Záloha a import dat — data se ukládají do cloudu; zálohu exportujte po větší změně.</p>
+    <button id="exportBtn" onclick="exportData()">⬇ Exportovat zálohu</button>
     <label class="import-btn" for="backupFile">⬆ Načíst zálohu</label>
     <input type="file" id="backupFile" accept=".json" onchange="importBackup(event)">
     <label class="import-btn" for="csvFile">Nahrát CSV</label>
     <input type="file" id="csvFile" accept=".csv" onchange="importCSV(event)">
-    <label class="import-btn" for="moneyFile" style="background:var(--accent);color:#000;font-weight:700">⬆ Import z Money (xlsx)</label>
+    <label class="import-btn btn-primary" for="moneyFile">⬆ Import z Money (xlsx)</label>
     <input type="file" id="moneyFile" accept=".xlsx,.xls" multiple onchange="importMoney(event)">
   </div>
 
@@ -694,7 +721,7 @@
       <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap">
         <select id="entryYear2" onchange="syncEntrySelects()" style="flex:1"></select>
         <select id="entryMonth2" onchange="syncEntrySelects()" style="flex:1"></select>
-        <button onclick="fillFromLastYear2()" style="font-size:0.68rem;padding:6px 10px;white-space:nowrap">📋 z min. roku</button>
+        <button onclick="fillFromLastYear2()" style="font-size:0.68rem;padding:6px 10px;white-space:nowrap">Doplnit z min. roku</button>
       </div>
       <div class="store-list" id="storeList"></div>
       <div style="display:flex;gap:8px;margin-top:14px">
@@ -711,9 +738,9 @@
       <div class="chart-wrap" style="height:220px"><canvas id="monthChart"></canvas></div>
     </div>
     <div class="panel">
-      <div class="panel-title">Výsledky — top / bottom prodejny</div>
+      <div class="panel-title"><span>Pořadí středisek</span><span id="rankSubtitle" style="color:var(--text)"></span></div>
       <table id="rankTable">
-        <thead><tr><th>#</th><th>Prodejna</th><th>Prodeje (cur)</th><th>vs. minulý rok</th></tr></thead>
+        <thead><tr><th>#</th><th>Středisko</th><th style="text-align:right">Tržba</th><th style="text-align:right" id="rankThPrev">vs. min. rok</th></tr></thead>
         <tbody></tbody>
       </table>
     </div>
@@ -782,7 +809,7 @@
   <div id="premie-anchor" style="scroll-margin-top:20px"></div>
   <div class="quarterly-section">
     <div class="quarterly-header">
-      <h2>PRÉMIOVÉ ČTVRTLETÍ — <span id="qYearLabel">2025</span></h2>
+      <h2>Prémiové čtvrtletí — <span id="qYearLabel">2025</span></h2>
       <select id="qYearSel" onchange="renderQuarterly()" style="font-family:'DM Mono',monospace;font-size:0.78rem;background:var(--card);color:var(--text);border:1px solid var(--border);padding:8px 14px;border-radius:8px;outline:none;cursor:pointer"></select>
     </div>
     <div class="q-tabs" id="qTabs"></div>
@@ -794,6 +821,7 @@
 
 <script>
 const MONTHS = ['Led','Úno','Bře','Dub','Kvě','Čvn','Čvc','Srp','Zář','Říj','Lis','Pro'];
+const MONTHS_FULL = ['Leden','Únor','Březen','Duben','Květen','Červen','Červenec','Srpen','Září','Říjen','Listopad','Prosinec'];
 const STORES = ['Opava','Brno','Modo','Butovice','Hradec','Mladá Boleslav','Plzeň','České Budějovice','Olomouc City','Ol. Timpo','Přerov','Bruntál','Blansko','Hranice','Opava Kuch','Přerov Kuch','Bruntál Kuch','Hranice Kuch','Velkoobchod','E-shop'];
 
 // ── Import z Money S4 (net po střediscích, nedestruktivní) ─────────────
@@ -899,12 +927,26 @@ function generateData() {
 }
 
 function fmt(n) {
-  if(n >= 1e6) return (n/1e6).toFixed(2)+' M';
-  if(n >= 1e3) return (n/1e3).toFixed(0)+' K';
-  return n;
+  const a = Math.abs(n), sg = n < 0 ? '−' : '';
+  if(a >= 1e6) return sg + (a/1e6).toFixed(2).replace('.', ',') + ' mil.';
+  if(a >= 1e3) return sg + Math.round(a/1e3) + ' tis.';
+  return sg + Math.round(a);
+}
+function fmtKc(n) { return fmt(n) + ' Kč'; }
+function monthsWithData(yr) {
+  // měsíce, kde má firma (všechna střediska) nenulovou tržbu
+  return MONTHS.map((_,mi) => STORES.some((_,si) => (data[yr]?.[si]?.[mi]||0) > 0)).map((v,i)=>v?i:-1).filter(i=>i>=0);
+}
+function yearHasData(yr) { return monthsWithData(yr).length > 0; }
+function toggleDataPanel() {
+  const p = document.getElementById('dataPanel');
+  const b = document.getElementById('dataToggle');
+  const open = p.classList.toggle('collapsed') === false;
+  b.classList.toggle('active', open);
 }
 
 function pct(a,b) { return b ? ((a-b)/b*100).toFixed(1) : 0; }
+function pctCZ(v) { const n = +v; return (n>=0?'+':'−') + Math.abs(n).toFixed(1).replace('.', ',') + ' %'; }
 
 function buildYearSelect() {
   const sel = document.getElementById('yearSel');
@@ -937,7 +979,7 @@ function buildStoreList() {
       <div class="store-dot" style="background:${COLORS[si]};cursor:pointer" onclick="toggleStore(${si})"></div>
       <span class="store-name" style="cursor:pointer;min-width:90px;font-size:0.75rem" onclick="toggleStore(${si})">${name}</span>
       <input class="entry-input" id="sl_${si}" type="text"
-        value="${existing ? existing.toLocaleString('cs-CZ') : ''}"
+        value="${existing ? Math.round(existing).toLocaleString('cs-CZ') : ''}"
         placeholder="0"
         style="width:90px;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:4px 8px;text-align:right"
         oninput="this.style.borderColor='var(--accent)'"
@@ -1038,36 +1080,43 @@ function renderKPIs() {
   const prevYear = currentYear - 1;
   const prevTotals = getAggregated(prevYear);
 
+  // Srovnatelné období: jen měsíce, které letos už mají data (např. led–lis vs. led–lis)
+  const mDone = monthsWithData(currentYear);
+  const nM = mDone.length || 12;
   const curTotal = curTotals.reduce((a,b)=>a+b,0);
-  const prevTotal = prevTotals.reduce((a,b)=>a+b,0);
-  const curAvg = Math.round(curTotal/12);
+  const prevSame = mDone.reduce((s,mi)=>s+(prevTotals[mi]||0),0);
+  const prevFull = prevTotals.reduce((a,b)=>a+b,0);
+  const curAvg = Math.round(curTotal/nM);
   const curBest = Math.max(...curTotals);
-  const bestMonth = MONTHS[curTotals.indexOf(curBest)];
-  const delta = pct(curTotal, prevTotal);
+  const bestMonth = MONTHS_FULL[curTotals.indexOf(curBest)];
+  const delta = +pct(curTotal, prevSame);
+  const diffKc = curTotal - prevSame;
+  const period = nM === 12 ? 'celý rok' : (nM === 1 ? MONTHS_FULL[mDone[0]].toLowerCase() : `${MONTHS_FULL[mDone[0]].toLowerCase()}–${MONTHS_FULL[mDone[nM-1]].toLowerCase()}`);
+  const up = delta >= 0;
+  const allSel = selectedStores.size === STORES.length;
 
   const el = document.getElementById('kpiRow');
   el.innerHTML = `
-    <div class="kpi">
-      <label>Celkové prodeje ${currentYear}</label>
-      <div class="value">${fmt(curTotal)}</div>
-      <div class="delta ${delta>=0?'up':'down'}">${delta>=0?'▲':'▼'} ${Math.abs(delta)}% vs. ${prevYear}</div>
+    <div class="kpi hero ${up?'up':'down'}">
+      <label>Tržby ${currentYear} · ${period}</label>
+      <div class="hero-row">
+        <div class="value">${fmt(curTotal)}<small>Kč</small></div>
+        ${prevSame > 0 ? `<div class="hero-delta ${up?'up':'down'}">${pctCZ(delta)}</div>` : ''}
+      </div>
+      <div class="hero-sub">${prevSame > 0 ? `${up?'+':'−'}${fmtKc(Math.abs(diffKc))} vs. ${prevYear} za stejné období (${fmtKc(prevSame)})` : 'bez srovnání s minulým rokem'}${nM < 12 && prevFull ? ` · celý ${prevYear}: ${fmtKc(prevFull)}` : ''}</div>
     </div>
     <div class="kpi">
       <label>Měsíční průměr</label>
-      <div class="value">${fmt(curAvg)}</div>
-      <div class="delta up">na ${[...selectedStores].length} prodejnách</div>
+      <div class="value">${fmt(curAvg)}<small>Kč</small></div>
+      <div class="delta neutral">z ${nM} ${nM===1?'měsíce':'měsíců'} s daty</div>
     </div>
     <div class="kpi">
       <label>Nejlepší měsíc</label>
       <div class="value">${bestMonth}</div>
-      <div class="delta up">${fmt(curBest)}</div>
-    </div>
-    <div class="kpi">
-      <label>Aktivní prodejny</label>
-      <div class="value">${selectedStores.size}<span style="font-size:1rem;color:var(--muted)"> / ${STORES.length}</span></div>
-      <div class="delta up">filtrováno</div>
+      <div class="delta neutral">${fmtKc(curBest)}</div>
     </div>
   `;
+  document.getElementById('chartSubtitle').textContent = allSel ? 'všechna střediska' : `výběr: ${selectedStores.size} z ${STORES.length} středisek`;
 }
 
 function renderMainChart() {
@@ -1075,12 +1124,15 @@ function renderMainChart() {
   const ctx = document.getElementById('mainChart').getContext('2d');
   if(mainChart) mainChart.destroy();
 
-  const showYears = YEARS.filter(y => data[y]);
-  const yearColors = ['#2a3a50','#3d5870','#8b7fd4','#6c63ff','#00e5a0','#ffd93d'];
+  const showYears = YEARS.filter(y => data[y] && yearHasData(y));
+  const palette = ['#3d4a5e','#5b6b85','#8b95a8','#e8eaf0'];
+  const colorFor = yr => yr === currentYear ? '#00e5a0' : palette[Math.max(0, palette.length - 1 - (currentYear - yr))] || '#3d4a5e';
+  const yearColors = showYears.map(colorFor);
 
   const datasets = showYears.map((yr, i) => ({
     label: String(yr),
-    data: getAggregated(yr),
+    // měsíce bez dat = mezera (ne pád na nulu)
+    data: (() => { const md = monthsWithData(yr); return getAggregated(yr).map((v,mi) => md.includes(mi) ? v : null); })(),
     borderColor: yearColors[i] || COLORS[i],
     backgroundColor: type === 'bar'
       ? (yearColors[i] || COLORS[i]) + '55'
@@ -1097,7 +1149,7 @@ function renderMainChart() {
     options: {
       responsive: true, maintainAspectRatio: false,
       plugins: {
-        legend: { labels: { color: '#8899aa', font: { family: 'DM Mono', size: 11 } } },
+        legend: { labels: { color: '#aab4c4', font: { family: 'Inter', size: 11 }, boxWidth: 14, boxHeight: 2 } },
         tooltip: {
           backgroundColor: '#141720',
           borderColor: '#1e2230',
@@ -1115,21 +1167,22 @@ function renderMainChart() {
   });
 
   document.getElementById('chartSubtitle').textContent =
-    selectedStores.size === STORES.length ? 'všechny prodejny' : `${selectedStores.size} prodejen`;
+    selectedStores.size === STORES.length ? 'všechna střediska' : `výběr: ${selectedStores.size} z ${STORES.length} středisek`;
 }
 
 function renderMonthChart() {
   const ctx = document.getElementById('monthChart').getContext('2d');
   if(monthChart) monthChart.destroy();
 
-  const vals = YEARS.map(yr => [...selectedStores].reduce((sum,si) => sum+(data[yr]?.[si]?.[selectedMonth]||0),0));
-  const barColors = YEARS.map(yr => yr === currentYear ? '#00e5a0' : '#1e2230');
-  const borderColors = YEARS.map(yr => yr === currentYear ? '#00e5a0' : '#3a4050');
+  const yrs = YEARS.filter(y => yearHasData(y));
+  const vals = yrs.map(yr => [...selectedStores].reduce((sum,si) => sum+(data[yr]?.[si]?.[selectedMonth]||0),0));
+  const barColors = yrs.map(yr => yr === currentYear ? '#00e5a0' : '#2a3040');
+  const borderColors = yrs.map(yr => yr === currentYear ? '#00e5a0' : '#3a4256');
 
   monthChart = new Chart(ctx, {
     type: 'bar',
     data: {
-      labels: YEARS,
+      labels: yrs,
       datasets: [{
         label: MONTHS[selectedMonth],
         data: vals,
@@ -1169,17 +1222,22 @@ function renderTable() {
   const totalCur = rows.reduce((s,r) => s+r.cur, 0);
   const totalPrev = rows.reduce((s,r) => s+r.prev, 0);
   const totalD = totalPrev > 0 ? ((totalCur-totalPrev)/totalPrev*100).toFixed(1) : 0;
+  const badge = (v, hasPrev) => hasPrev ? `<span class="badge ${+v>=0?'up':'down'}">${pctCZ(v)}</span>` : '<span style="color:var(--muted)">—</span>';
   tbody.innerHTML = rows.map((r,i) => `<tr>
-    <td style="color:${COLORS[r.si]}">${i+1}</td>
-    <td>${r.name}</td>
-    <td>${fmt(r.cur)}</td>
-    <td><span class="badge ${r.d>=0?'up':'down'}">${r.d>=0?'+':''}${r.d}%</span></td>
-  </tr>`).join('') + `<tr style="border-top:2px solid var(--accent);font-weight:800;background:rgba(0,229,160,0.05)">
-    <td style="color:var(--accent)">Σ</td>
-    <td style="color:var(--accent)">CELKEM</td>
-    <td style="color:var(--accent)">${fmt(totalCur)}</td>
-    <td><span class="badge ${totalD>=0?'up':'down'}">${totalD>=0?'+':''}${totalD}%</span></td>
+    <td style="color:var(--muted)">${i+1}</td>
+    <td style="font-family:Inter,sans-serif;font-weight:500"><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${COLORS[r.si]};margin-right:8px"></span>${r.name}</td>
+    <td style="text-align:right">${fmt(r.cur)}</td>
+    <td style="text-align:right">${badge(r.d, r.prev > 0)}</td>
+  </tr>`).join('') + `<tr style="border-top:2px solid var(--border);font-weight:700">
+    <td></td>
+    <td style="font-family:Inter,sans-serif">Celkem</td>
+    <td style="text-align:right">${fmt(totalCur)}</td>
+    <td style="text-align:right">${badge(totalD, totalPrev > 0)}</td>
   </tr>`;
+  const sub = document.getElementById('rankSubtitle');
+  if(sub) sub.textContent = `${MONTHS_FULL[selectedMonth]} ${currentYear}`;
+  const th = document.getElementById('rankThPrev');
+  if(th) th.textContent = `vs. ${prevYear}`;
 }
 
 function renderAll() {
@@ -1376,20 +1434,19 @@ function loadRealData() {
 function markExportNeeded() {
   const btn = document.getElementById('exportBtn');
   if(btn) {
-    btn.classList.add('export-btn-warn');
-    btn.textContent = '⚠ Exportovat zálohu!';
+    btn.classList.add('btn-primary');
+    btn.textContent = '⬇ Exportovat zálohu (neuloženo)';
   }
+  document.getElementById('dataToggle')?.classList.add('warn');
 }
 
 function clearExportWarning() {
   const btn = document.getElementById('exportBtn');
   if(btn) {
-    btn.classList.remove('export-btn-warn');
-    btn.style.background = 'var(--accent)';
-    btn.style.color = '#000';
-    btn.style.borderColor = 'var(--accent)';
+    btn.classList.remove('export-btn-warn', 'btn-primary');
     btn.textContent = '⬇ Exportovat zálohu';
   }
+  document.getElementById('dataToggle')?.classList.remove('warn');
 }
 
 function exportData() {
@@ -1469,9 +1526,9 @@ function qStatus(pct, monthsDone) {
 }
 
 function qLabel(status, monthsDone) {
-  if(status === 'ok')   return '🏆 Splněno';
-  if(status === 'fail' && monthsDone === 3) return '✗ Nesplněno';
-  return `⏳ Probíhá (${monthsDone}/3 měsíců)`;
+  if(status === 'ok')   return 'Splněno';
+  if(status === 'fail' && monthsDone === 3) return 'Nesplněno';
+  return `Probíhá (${monthsDone}/3 měs.)`;
 }
 
 function buildQTabs() {
@@ -1504,27 +1561,29 @@ function renderQuarterly() {
   const months = q.months;
 
   // Kolik měsíců má data v tomto roce
-  const monthsDone = months.filter(m =>
+  const doneList = months.filter(m =>
     STORES.some((_,si) => (data[yr]?.[si]?.[m] || 0) > 0)
-  ).length;
+  );
+  const monthsDone = doneList.length;
+  // Rozběhnuté čtvrtletí srovnávej jen se stejnými měsíci loni
+  const cmpMonths = monthsDone > 0 ? doneList : months;
 
   // Firma celkem
   const firmCur  = getFirmQSum(yr, months);
-  const firmPrev = getFirmQSum(prevYr, months);
+  const firmPrev = getFirmQSum(prevYr, cmpMonths);
   const firmPct  = firmPrev > 0 ? ((firmCur - firmPrev) / firmPrev * 100) : 0;
   const firmSt   = qStatus(firmPct, monthsDone);
   const firmEl   = document.getElementById('firmStatus');
   if(firmEl) {
     firmEl.innerHTML = `
       <div style="flex:1">
-        <div class="fs-label" style="font-size:0.85rem;color:var(--text);font-weight:700;letter-spacing:0.05em">FIRMA CELKEM — ${q.label}</div>
+        <div class="fs-label" style="font-size:0.75rem;color:var(--text);font-weight:700;letter-spacing:0.05em">Firma celkem — ${q.label}</div>
         <div class="fs-value">${fmt(firmCur)}</div>
         <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-top:4px">
-          <div class="fs-pct" style="color:${firmPct>=10?'var(--accent)':'var(--accent2)'}">${firmPct>=0?'+':''}${firmPct.toFixed(1)}% vs. ${prevYr}</div>
+          <div class="fs-pct" style="color:${firmPct>=10?'var(--accent)':'var(--accent2)'}">${pctCZ(firmPct)} vs. ${prevYr}${monthsDone > 0 && monthsDone < 3 ? ' (stejné měsíce)' : ''}</div>
           <div style="display:flex;align-items:center;gap:8px;background:rgba(255,255,255,0.07);border-radius:10px;padding:4px 14px;border:1.5px solid ${firmSt==='ok'?'rgba(0,229,160,0.6)':firmSt==='fail'?'rgba(255,107,53,0.6)':'rgba(108,99,255,0.6)'}">
-            <span style="font-size:1rem;font-weight:900;letter-spacing:0.08em;color:var(--muted);text-transform:uppercase">Podmínka firmy CÍL +10%</span>
+            <span style="font-size:0.75rem;font-weight:700;letter-spacing:0.08em;color:var(--muted);text-transform:uppercase">Podmínka firmy: cíl +10 %</span>
             <span class="status-badge status-${firmSt}" style="font-size:0.95rem;font-weight:800">${qLabel(firmSt, monthsDone)}</span>
-            <span style="font-size:1.4rem">${firmSt==='ok'?'✅':firmSt==='fail'?'❌':'🔄'}</span>
           </div>
         </div>
       </div>
@@ -1537,7 +1596,7 @@ function renderQuarterly() {
   if(!gridEl) return;
   gridEl.innerHTML = STORES.map((name, si) => {
     const cur  = getQSum(yr, si, months);
-    const prev = getQSum(prevYr, si, months);
+    const prev = getQSum(prevYr, si, cmpMonths);
     const pct  = prev > 0 ? ((cur - prev) / prev * 100) : 0;
     const storeSt = qStatus(pct, monthsDone);
     // Prémiová podmínka: prodejna OK + firma OK
@@ -1546,13 +1605,12 @@ function renderQuarterly() {
 
     const cardClass = storeSt === 'progress' ? (pct >= 0 ? 'progress progress-plus' : 'progress progress-minus') : storeSt;
     return `<div class="q-card ${cardClass}">
-      ${storeSt === 'ok' && firmSt === 'ok' ? '<div class="premium-icon">🏆</div>' : ''}
       <div class="q-store">
         <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${COLORS[si]};margin-right:6px"></span>
         ${name}
       </div>
       <div class="q-cur">${fmt(cur)} vs. ${fmt(prev)}</div>
-      <div class="q-pct ${storeSt}">${pct>=0?'+':''}${pct.toFixed(1)}%</div>
+      <div class="q-pct ${storeSt}">${pctCZ(pct)}</div>
       <div class="q-progress-bar">
         <div class="q-progress-fill" style="width:${barWidth}%;background:${storeSt==='ok'?'var(--accent)':storeSt==='fail'?'var(--accent2)':pct>=0?'var(--accent)':'var(--accent2)'}"></div>
       </div>
@@ -1569,7 +1627,7 @@ function updateLastUpdatedLabel() {
   const el = document.getElementById('lastUpdated');
   if(!el) return;
   const ts = localStorage.getItem('nejci_last_updated');
-  el.textContent = ts ? '🕐 Poslední aktualizace: ' + ts : '';
+  el.textContent = ts ? 'Poslední aktualizace: ' + ts : '';
 }
 
 // ── Cloud sync (Cloudflare Worker) ──────────────────────────
@@ -1998,12 +2056,23 @@ else {
   const active = YEARS.filter(y => data[y] && Object.values(data[y]).some(m => m.some(v => v > 0)));
   if(active.length) currentYear = Math.max(...active);
 }
+focusLatestPeriod();
 renderAll();
 // Pak zkus načíst z cloudu (přepíše lokální pokud jsou novější)
+function focusLatestPeriod() {
+  // výchozí pohled: poslední měsíc a čtvrtletí s daty
+  const md = monthsWithData(currentYear);
+  if(md.length) {
+    selectedMonth = md[md.length-1];
+    selectedQ = Math.floor(selectedMonth / 3);
+    buildMonthTabs();
+  }
+}
 loadFromCloud().then(loaded => {
   if(!loaded) {
     loadRealData();
   }
+  focusLatestPeriod();
   renderAll();
 });
 </script>
