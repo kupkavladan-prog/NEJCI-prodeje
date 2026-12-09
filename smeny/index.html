@@ -575,13 +575,16 @@ function restIssues(p,ym){const md=monthDays(ym);const iv=intervals(p,fromDnum(d
   const gaps=[];let prev=-Infinity;for(const x of iv){gaps.push([prev,x[0]]);prev=x[1]}gaps.push([prev,Infinity]);
   const long=gaps.filter(g=>g[1]-g[0]>=rw);
   const m0=dnum(md[0])-((dow(md[0])+6)%7);/* i týden, který začal v předchozím měsíci */
-  for(let d=m0;d<=dnum(md[md.length-1]);d+=7){const s=fromDnum(d);const ws=d*1440,we=ws+7*1440;if(!long.some(g=>g[0]<we&&g[1]>ws))out.push({t:'w',s})}
+  /* odpočinek 35 h musí ležet uvnitř týdne Po–Ne (období 7 po sobě jdoucích dnů), nestačí, že do něj jen zasahuje */
+  for(let d=m0;d<=dnum(md[md.length-1]);d+=7){const s=fromDnum(d);const ws=d*1440,we=ws+7*1440;if(!gaps.some(g=>Math.min(g[1],we)-Math.max(g[0],ws)>=rw))out.push({t:'w',s})}
   return out}
 /* kdo má v daném dni schválenou (nebo čekající) dovolenou, nejde na směnu ani na záskok – i ve dny, kdy by jinak měl volno */
 const onVac=(pin,s)=>S.vac.some(r=>r.pin===pin&&(r.status==='approved'||r.status==='proposed')&&r.opts&&r.opts[r.pick]&&s>=r.opts[r.pick].from&&s<=r.opts[r.pick].to);
 /* pravidelně nemůže (např. škola každé pondělí, období od–do) – tvrdé omezení pro plán, výměny i záskoky */
 function hardNo(p,s){let x=null;try{x=S.pref&&S.pref[p.pin]}catch(e){}if(!x||!x.no||!x.no.length)return false;return x.no.includes(dow(s))&&(!x.noFrom||s>=x.noFrom)&&(!x.noTo||s<=x.noTo)}
-function legalAdd(p,s,val='S'){if(isW(val)&&(onVac(p.pin,s)||hardNo(p,s)))return false;const ym=s.slice(0,7);const b=restIssues(p,ym).length;const old=get(p.pin,s);set(p.pin,s,val);const a=restIssues(p,ym).length;set(p.pin,s,old);return a<=b}
+function legalAdd(p,s,val='S'){if(isW(val)&&(onVac(p.pin,s)||hardNo(p,s)))return false;const ym=s.slice(0,7);const b=restIssues(p,ym).length;const old=get(p.pin,s);set(p.pin,s,val);const after=restIssues(p,ym);set(p.pin,s,old);
+  /* nepřidat směnu do týdne / ke dni, kde už odpočinek chybí (jinak by se porušení dál prodlužovalo) */
+  const wk=monOf(s),nx=addDays(s,1);if(isW(val)&&after.some(x=>(x.t==='w'&&x.s===wk)||(x.t==='d'&&(x.s===s||x.s===nx))))return false;return after.length<=b}
 function streak(p,s){let n=0,d=dnum(s)-1;while(isW(get(p.pin,fromDnum(d)))){n++;d--}return n}
 function coverage(st,s){return PEOPLE.filter(p=>{const v=get(p.pin,s);return (v==='S'&&p.store===st.id)||v==='V:'+st.id})}
 
