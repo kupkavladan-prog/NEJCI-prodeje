@@ -1250,7 +1250,18 @@ function commitReq(pin,t,a,b,o){const p=P[pin],st=storeOf(p),msgs=[];const days=
   S.rq=S.rq||[];S.rq.unshift(rec);
   note(rec.kol||rec.ask?'warn':'info',`${full(p)} (${st.name}): ${RQ_L[t]} ${fmtD(a)}${b!==a?'–'+fmtD(b):''}${rec.lf?` ${rec.lf}–${rec.lt}`:''}${o.why?` · ${o.why}`:''}${rec.moved?` · ${rec.moved}× směnu převzala kolegyně${rec.swp?` (${rec.swp}× výměnou)`:''}`:''}${rec.kol?` · ${rec.kol}× kolize`:''}${rec.ask?` · ${rec.ask}× hledá záskok`:''}.`);
   log(`${full(p)}: požadavek ${RQ_L[t]} ${fmtD(a)}${b!==a?'–'+fmtD(b):''}`);return {msgs,rec}}
-function cancelWish(pin,s){const w=wishOf(pin,s);if(!w)return;delete S.wish[pin][s];const cur=get(pin,s);if(w.v==='X'&&cur==='X')set(pin,s,'');
+/* zrušení požadavku v otevřeném měsíci vrátí i plán: kdo kvůli němu přišel / odešel, se vrátí zpět (včetně výměnného dne) */
+function revertWish(pin,s,w){const p=P[pin];if(!p||w.kolize||phase(s.slice(0,7))!==1||s<S.today)return;const st=storeOf(p),i=dayInfo(st,s),M=S.moved=S.moved||{};
+  const back=(from,to,d)=>{if(get(from,d)!=='S'||isW(get(to,d)))return false;set(from,d,'');if(!legalAdd(P[to],d)){set(from,d,'S');return false}set(to,d,'S');delete M[to+'|'+d];delete M[from+'|'+d];return true};
+  if(w.v==='S'){if(get(pin,s)!=='S')return;const mv=M[pin+'|'+s];
+    if(mv&&mv.from&&P[mv.from]){const sw=mv.swap;if(back(pin,mv.from,s)&&sw&&M[mv.from+'|'+sw]&&M[mv.from+'|'+sw].from===pin)back(mv.from,pin,sw)}
+    else if(coverage(st,s).length-1>=i.min){set(pin,s,'')}
+    return}
+  if(isW(get(pin,s)))return;
+  const sub=staffOf(st).find(c=>c.pin!==pin&&M[c.pin+'|'+s]&&M[c.pin+'|'+s].from===pin&&get(c.pin,s)==='S');
+  if(sub){const sw=M[sub.pin+'|'+s].swap;if(back(sub.pin,pin,s)&&sw&&M[pin+'|'+sw]&&M[pin+'|'+sw].from===sub.pin)back(pin,sub.pin,sw)}
+  else if((get(pin,s)===''||get(pin,s)==='X')&&coverage(st,s).length<i.min&&legalAdd(p,s))set(pin,s,'S')}
+function cancelWish(pin,s){const w=wishOf(pin,s);if(!w)return;delete S.wish[pin][s];if(w.v==='X'&&get(pin,s)==='X')set(pin,s,'');revertWish(pin,s,w);const cur=get(pin,s);
   S.req.filter(r=>r.from===pin&&r.s===s&&r.status==='open').forEach(r=>r.status='closed');if(phase(s.slice(0,7))===1)recheckWishes(storeOf(P[pin]),s)}
 /* z požadavků (Moje požadavky) odebrat jeden den – rozsah se zkrátí nebo rozdělí */
 function rqDropDay(pin,s){(S.rq||[]).filter(r=>r.pin===pin&&!r.cancel&&r.t!=='D'&&s>=r.a&&s<=r.b).forEach(r=>{
