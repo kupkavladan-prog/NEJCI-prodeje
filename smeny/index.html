@@ -370,6 +370,7 @@ label.opt{display:inline-flex;align-items:center;gap:6px}
 /* ===== Data ===== */
 const STORES=[
  {id:'opava',name:'Opava',fmt:'Nábytek · centrála',wd:['09:00','19:00'],sa:['09:00','19:00'],su:['09:00','19:00'],min:{wd:3,sa:3,su:3}},
+ {id:'opavaku',name:'Opava kuchyně',fmt:'Kuchyně (OPAV-TE-KU)',loc:'opava',wd:['09:00','19:00'],sa:['09:00','19:00'],su:['09:00','19:00'],min:{wd:1,sa:1,su:0}},
  {id:'blansko',name:'Blansko',fmt:'Nábytek',wd:['09:00','18:00'],sa:['09:00','12:00'],su:null,min:{wd:1,sa:1,su:0}},
  {id:'bruntal',name:'Bruntál',fmt:'Nábytek + kuchyně',wd:['09:00','17:00'],sa:['09:00','12:00'],su:null,min:{wd:1,sa:1,su:0}},
  {id:'prerov',name:'Přerov',fmt:'Nábytek',wd:['09:00','18:00'],sa:['09:00','12:00'],su:null,min:{wd:1,sa:1,su:0}},
@@ -389,6 +390,8 @@ const RAW=[
  [9,'Soldánová','Martina','opava',40,15,1,2,'vedoucí'],[95,'Heiserová','Iveta','opava',40,13,1,3],[258,'Konopková','Květa','opava',40,12,0,2],
  [286,'Škaroupková','Jitka','opava',40,9,0,0],[393,'Poštulková','Darina','opava',40,11,1,0],
  [399,'Krkošková','Andrea','opava',40,12,1,1],
+ /* kuchyňské studio Opava (samostatné středisko, sedí na prodejně Opava) – os. čísla 901/902 jsou zástupná, doplnit z docházky */
+ [901,'Kavanová','Kateřina','opavaku',40,0,0,0,'kuchyně – nezastupuje prodejnu'],[902,'Přikrylová','Martina','opavaku',40,0,0,0,'kuchyně – Opavu zastoupí jen ručně'],
  [317,'Salanitri','Eva','blansko',40,3,1,7],[380,'Sychra','Jiří','blansko',40,11,1,0],
  [15,'Šillerová','Martina','bruntal',30,0,0,0],[17,'Šiller','Zdeněk','bruntal',40,10,1,0,'nábytek i kuchyně'],
  [401,'Šehičová','Lenka','prerov',40,6,1,0],[410,'Kučerová','Soffie','prerov',40,5,0,5],
@@ -406,6 +409,8 @@ const RAW=[
 const PEOPLE=[],P={};
 /* vedoucí (Opava: Soldánová, Konopková) – v pracovní dny Po–Pá má být na směně aspoň jedna, pokud to jde */
 const LEAD_DEF=[9,258];
+/* kdo se neoslovuje na záskoky automaticky (výpomoc jen ručně vedením); NO_COVER = nikdy */
+const MANUAL_COVER=[902],NO_COVER=[901];
 const pTags=p=>[p.lead?'vedoucí':'',p.note&&p.note!=='vedoucí'?p.note:''].filter(Boolean).join(' · ');
 const leadsOf=(st,ym)=>staffOf(st).filter(p=>p.lead&&activeIn(p,ym));
 const leadMissing=(st,s)=>{const i=dayInfo(st,s);if(!i.open||typOf(s)!=='wd')return false;const L=leadsOf(st,s.slice(0,7));return L.length>0&&!L.some(p=>get(p.pin,s)==='S')};
@@ -489,7 +494,8 @@ function load(){try{const t=localStorage.getItem(KEY);if(t){S=JSON.parse(t);buil
 const BOOL_RULES=['vacGross','autoLock','balSick'];
 /* „Dnes“ = skutečné datum (lze přepsat v Testovacím ovládání). Uzávěrka ledna 2027: zamčení 9. 12. 2026 (požadavky do 8. 12.). */
 function realToday(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
-function migrate(){if(S.lockAt&&!S.mig79){S.mig79=1;S.lockAt['2027-01']='2026-12-16';if((S.phase||{})['2027-01']===3){const L=(S.lock||{})['2027-01']||{};if(Object.values(L).every(x=>/automaticky/.test(x.by||''))){S.phase['2027-01']=1;delete S.lock['2027-01']}}}
+function migrate(){if(!S.mig80&&S.gen&&SB.opavaku){S.mig80=1;try{for(const [ym] of MONTHS){if(!S.gen[ym]||ym<S.today.slice(0,7))continue;const st=SB.opavaku;if(phase(ym)===1){generate(st,ym);if(fillHome(st))fillHomeStore(st,ym)}}}catch(e){}}
+  if(S.lockAt&&!S.mig79){S.mig79=1;S.lockAt['2027-01']='2026-12-16';if((S.phase||{})['2027-01']===3){const L=(S.lock||{})['2027-01']||{};if(Object.values(L).every(x=>/automaticky/.test(x.by||''))){S.phase['2027-01']=1;delete S.lock['2027-01']}}}
   if(S.autoToday===undefined)S.autoToday=true;if(!S.lockAt){S.lockAt={'2027-01':'2026-12-16'};S.mig79=1}if(!S.bal)S.bal=[];if(!S.balNo)S.balNo={};if(!S.balTrig)S.balTrig={};
   if(S.autoToday){const t=realToday();S.today=t<'2026-12-01'?'2026-12-01':t>'2027-12-31'?'2027-12-31':t}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}syncSched()}
@@ -507,13 +513,14 @@ const NEAR={timpo:['olhana','prerov','opava'],prerov:['olhana','timpo','hranice'
 const ADDR={opava:'Těšínská 2951/89, Opava',blansko:'Jasanová 2206/15, Blansko (OS Písečná)',bruntal:'Krnovská 1020/16, Bruntál',prerov:'Čechova 3402/15, Přerov',
  hranice:'Tř. 1. máje 328, Hranice',timpo:'Tř. Svornosti 1177/57, Olomouc (OD Timpo)',brno:'Cimburkova 593/4, Brno-Královo Pole',cb:'Nádražní 1759, České Budějovice',
  hk:'Dukelská třída 1713/7, Hradec Králové',mb:'Jičínská 1419, Mladá Boleslav',olhana:'Kafkova 471/29, Olomouc-Slavonín (Park&Shop Haná)',plzen:'Písecká 1093/6, Plzeň-Černice',
- butovice:'Radlická 520/117, Praha-Jinonice',modo:'V Oblouku 800, Průhonice (Galerie MoDo)'};
+ opavaku:'Těšínská 2951/89, Opava (kuchyňské studio v prodejně)',butovice:'Radlická 520/117, Praha-Jinonice',modo:'V Oblouku 800, Průhonice (Galerie MoDo)'};
 /* Silniční vzdálenost v km mezi adresami prodejen (jedna cesta), dá se přepsat v Nastavení → Vzdálenosti. */
 const KM_T={'olhana|timpo':5,'prerov|timpo':24,'olhana|prerov':27,'hranice|prerov':33,'hranice|olhana':52,'hranice|timpo':50,'hranice|opava':65,'bruntal|opava':43,
  'opava|prerov':95,'opava|timpo':93,'olhana|opava':97,'bruntal|timpo':80,'bruntal|olhana':84,'bruntal|prerov':100,'bruntal|hranice':85,'blansko|brno':24,'blansko|olhana':72,'blansko|timpo':70,'brno|olhana':78,'brno|timpo':80,'brno|prerov':88,'blansko|prerov':85,
  'hk|mb':95,'butovice|hk':125,'hk|modo':110,'butovice|mb':78,'mb|modo':72,'butovice|modo':17,'butovice|plzen':88,'modo|plzen':108,'cb|plzen':135,'butovice|cb':150,'cb|modo':145,'blansko|opava':165,'brno|opava':175};
 const kmKey=(a,b)=>[a,b].sort().join('|');
-const km=(a,b)=>a===b?0:(S&&S.km&&S.km[kmKey(a,b)])??KM_T[kmKey(a,b)]??250;
+const LOC=id=>(SB[id]&&SB[id].loc)||id;
+const km=(a0,b0)=>{const a=LOC(a0),b=LOC(b0);return a===b?0:(S&&S.km&&S.km[kmKey(a,b)])??KM_T[kmKey(a,b)]??250};
 const nearOf=st=>(S&&S.cfg&&S.cfg[st.id]&&S.cfg[st.id].near)||NEAR[st.id]||[];
 function cfgOf(st){const c=(S&&S.cfg&&S.cfg[st.id])||{};const ideal=c.ideal||st.min;
   const need=c.need||{wd:Math.min(st.min.wd,(st.exc&&st.exc.wd)||st.min.wd),sa:Math.min(st.min.sa||0,(st.exc&&st.exc.sa)||st.min.sa||0),su:Math.min(st.min.su||0,(st.exc&&st.exc.su)||st.min.su||0)};
@@ -648,7 +655,7 @@ function fillNetwork(ym){
       if(!c)break;set(c.pin,s,'V:'+st.id);n++}}}
 }
 /* Prodejny, kde lidé běžně pracují celý úvazek doma (nábytek, kuchyně): plán je doplní do fondu. DESIGN a Opava: jen minimum, zbytek je mínus (rozhodnutí majitele). Přepínač je u prodejny. */
-const FILL_DEF={blansko:true,bruntal:true,prerov:true,hranice:true,timpo:true};
+const FILL_DEF={opavaku:true,blansko:true,bruntal:true,prerov:true,hranice:true,timpo:true};
 const fillHome=st=>S.fill&&st.id in S.fill?S.fill[st.id]:!!FILL_DEF[st.id];
 function fillHomeStore(st,ym){if(leadPlanning(st,ym))return;for(const p of staffOf(st).filter(p=>activeIn(p,ym))){
     const pref=s=>{const i=dayInfo(st,s);let v=coverage(st,s).length*1.0;if(i.akce.length)v-=3;if(dow(s)===6)v-=2;else if(dow(s)===5)v-=1;return v};
@@ -738,7 +745,7 @@ function note(lv,txt){S.notes.unshift({id:++S.seq,t:S.today,lv,txt})}
 /* kandidáti na záskok: nejdřív vlastní prodejna, pak okolí (wide = celá síť); uvnitř skupiny největší mínus za období, pak nejméně záskoků */
 /* longAbs = nepřítomnost na 3 a víc dní: přidá výjezd z Opavy (na více dní v kuse); přednost má, kdo už tu prodejnu den předtím kryl */
 function coverCands(st,s,exclude=[],wide=false,longAbs=false){const near=nearOf(st);const per=periodOf(s);const ym=s.slice(0,7);const prev=addDays(s,-1);
-  return PEOPLE.filter(c=>activeIn(c,ym)&&!exclude.includes(c.pin)&&!get(c.pin,s)&&!lekOn(c.pin,s)&&(c.store===st.id||near.includes(c.store)||(longAbs&&c.store==='opava')||(wide&&!SB[c.store].closedFrom)))
+  return PEOPLE.filter(c=>activeIn(c,ym)&&!exclude.includes(c.pin)&&!get(c.pin,s)&&!lekOn(c.pin,s)&&!NO_COVER.includes(c.pin)&&(c.store===st.id||!MANUAL_COVER.includes(c.pin)||wide)&&(c.store===st.id||near.includes(c.store)||(longAbs&&c.store==='opava')||(wide&&!SB[c.store].closedFrom)))
     .map(c=>{const val=c.store===st.id?'S':'V:'+st.id;const cont=val!=='S'&&get(c.pin,prev)===val;
       return {pin:c.pin,val,cont,grp:c.store===st.id?0:cont?1:near.includes(c.store)?2:c.store==='opava'?3:4}})
     .filter(x=>legalAdd(P[x.pin],s,x.val))
@@ -779,6 +786,7 @@ function load14(pin,s){let n=0;const a=addDays(s,-14);const pl=S.plan[pin]||{};f
 const lekOn=(pin,s)=>!!(((S.lek||{})[pin]||{})[s]);
 function usable(p,s,stId){const t=SB[stId];
   if(!activeIn(p,s.slice(0,7)))return {lv:'no',why:'není v plánu'};
+  if(p.store!==stId&&NO_COVER.includes(p.pin))return {lv:'no',why:'nezastupuje (kuchyně)'};if(p.store!==stId&&MANUAL_COVER.includes(p.pin))return {lv:'no',why:'jen ručně vedením (kuchyně)'};
   if(lekOn(p.pin,s))return {lv:'no',why:'lékař'};
   const v=get(p.pin,s);if(isW(v))return {lv:'no',why:v==='S'?'má ten den směnu':`ten den vypomáhá v ${SB[v.slice(2)].name}`};
   if(v==='D'||onVac(p.pin,s))return {lv:'no',why:'dovolená'};if(hardNo(p,s))return {lv:'no',why:'pravidelně nemůže'};if(v==='N')return {lv:'no',why:'nepřítomnost'};
