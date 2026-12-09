@@ -98,7 +98,7 @@ body.nappmode.showproto #proto{display:block;margin-top:6px}
 .nd .bt{margin-top:auto;display:flex;flex-direction:column;gap:1px;min-height:0;overflow:hidden}
 .nd .abs{display:flex;flex-wrap:wrap;gap:0 4px;font-size:9.5px;color:var(--muted);line-height:13px}
 .nd .fr{display:flex;flex-wrap:wrap;gap:0 4px;font-size:9.5px;line-height:13px;color:var(--ink,inherit);opacity:.75;border-top:1px dashed var(--line);padding-top:1px}
-.nd .abs span{white-space:nowrap}.dot.ok{background:var(--ok)}.nd .ic{font-size:10.5px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nd .abs span{white-space:nowrap}.nd .abs .rq{color:var(--pc);border:1px solid var(--pc);border-radius:4px;padding:0 2px;font-weight:700}.nd .ic.mine{color:var(--pc);font-weight:700}.dot.ok{background:var(--ok)}.nd .ic{font-size:10.5px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nd .hd{position:absolute;top:5px;right:5px;width:6px;height:6px;border-radius:50%;background:var(--hol)}
 .fab{position:fixed;right:max(18px,env(safe-area-inset-right,0px));bottom:max(18px,env(safe-area-inset-bottom,0px));width:58px;height:58px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:32px;line-height:1;border:0;box-shadow:0 4px 16px rgba(0,0,0,.25);z-index:8;cursor:pointer}
 .tgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -1042,11 +1042,11 @@ function nMonthHtml(p,ym){const days=monthDays(ym);const lead=(dow(days[0])+6)%7
     const ab=team.map(c=>{const cv=get(c.pin,s),w=wishOf(c.pin,s),lk=((S.lek||{})[c.pin]||{})[s];
       const pv=cv!=='D'&&!isWe(s)&&S.vac.some(r=>r.pin===c.pin&&['proposed','kolize'].includes(r.status)&&r.opts&&r.opts[r.pick]&&s>=r.opts[r.pick].from&&s<=r.opts[r.pick].to);
       const e=cv==='D'?'🏖':pv?'🏖?':cv==='N'?'🤒':(cv==='X'||(w&&w.v==='X'&&!isW(cv)))?'✕':(w&&w.v===''&&!isW(cv))?'🌿':(lk&&!isW(cv))?'🩺':(hardNo(c,s)&&!isW(cv))?'⛔':'';
-      const sp=w&&w.kolize&&w.spor?'⚡':'';return e||sp?`<span title="${esc(full(c))}" style="color:${colorOf(c)};font-weight:700">${sp}${e}${esc(short(c).slice(0,4))}</span>`:''}).join('');
+      const sp=w&&w.kolize&&w.spor?'⚡':'';return e||sp?`<span class="rq" title="${esc(full(c))}" style="--pc:${colorOf(c)}">${sp}${e}${esc(short(c).slice(0,4))}</span>`:''}).join('');
     /* kolegyně bez ničeho (volno, v případě potřeby k dispozici) – bez barvy, úplně dole */
     const fr=dayInfo(st,s).open?team.filter(c=>{const cv=get(c.pin,s),w=wishOf(c.pin,s),lk=((S.lek||{})[c.pin]||{})[s];
       return cv===''&&!w&&!lk&&!hardNo(c,s)&&!onVac(c.pin,s)&&!S.vac.some(r=>r.pin===c.pin&&['proposed','kolize'].includes(r.status)&&r.opts&&r.opts[r.pick]&&s>=r.opts[r.pick].from&&s<=r.opts[r.pick].to&&!isWe(s))}).map(c=>`<span title="${esc(full(c))} – volno, k dispozici">${esc(short(c).slice(0,5))}</span>`).join(''):'';
-    h+=`<button class="nd${!i.open&&!isW(v)?' cl':''}${s===S.today?' today':''}${s<S.today?' past':''}${isW(v)?' on':''}" data-act="nDay" data-s="${s}" aria-label="${fmtD(s)}"><span class="dn">${+s.slice(8)}</span>${m.bar}${mh}${m.ic.map(t=>`<span class="ic">${t}</span>`).join('')}${ab||fr?`<span class="bt">${ab?`<span class="abs">${ab}</span>`:''}${fr?`<span class="fr">${fr}</span>`:''}</span>`:''}${i.akce.length||i.holOpen?'<span class="hd"></span>':''}</button>`}
+    h+=`<button class="nd${!i.open&&!isW(v)?' cl':''}${s===S.today?' today':''}${s<S.today?' past':''}${isW(v)?' on':''}" data-act="nDay" data-s="${s}" aria-label="${fmtD(s)}"><span class="dn">${+s.slice(8)}</span>${m.bar}${mh}${m.ic.map(t=>`<span class="ic mine" style="--pc:${colorOf(p)}">${t}</span>`).join('')}${ab||fr?`<span class="bt">${ab?`<span class="abs">${ab}</span>`:''}${fr?`<span class="fr">${fr}</span>`:''}</span>`:''}${i.akce.length||i.holOpen?'<span class="hd"></span>':''}</button>`}
   const rows=Math.ceil((lead+days.length)/7);const rr=u=>`grid-template-rows:auto repeat(${rows},minmax(52px,calc((100${u} - var(--top)) / ${rows})))`;
   return `<div class="ncal" id="nsw" style="${rr('vh')};${rr('dvh')}">${h}</div>`}
 function onShiftChips(st,s,skip){return coverage(st,s).filter(c=>c.pin!==skip).map(c=>`<span class="pchip" style="background:${colorOf(c)}">${esc(short(c))}${c.store!==st.id?' ↘':''}</span>`).join('')}
