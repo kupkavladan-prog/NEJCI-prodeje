@@ -1299,15 +1299,24 @@ function renderKal(){const ym=S.ym;S.kalSt=S.kalSt||['opava'];S.kalOff=S.kalOff|
    Aplikace nerozhoduje – oběma svítí, ukáže důvody a doporučí, kdo je „na řadě“ přijít. Rozhodnou ony („Přijdu já“).
    Nevyřešený spor se v den zamčení vyřeší podle doporučení (vedení to vidí). */
 function sporRec(sp){const st=SB[sp.store],s=sp.s,ym=s.slice(0,7);
+  if(sp.kind==='S'){const l=sp.pins.filter(x=>P[x]&&wishOf(x,s)&&wishOf(x,s).v==='S').map(x=>({pin:x,mb:mbal(P[x],ym),seq:wishOf(x,s).seq||0})).sort((a,b)=>b.mb-a.mb||b.seq-a.seq);
+    const r=l[0];if(!r)return null;const o=l[1];return {pin:r.pin,why:o&&r.mb>o.mb?`má v měsíci nejvíc hodin (${sgnH(r.mb)} proti podílu)`:'zadala později'}}
   const l=sp.pins.filter(x=>P[x]&&wishOf(x,s)).map(x=>{const w=wishOf(x,s);return {pin:x,pr:wishPrio(w.v,w),g:wishGranted(P[x],ym,s),seq:w.seq||0}})
     .filter(x=>isW(get(x.pin,s))||legalAdd(P[x.pin],s));
   l.sort((a,b)=>a.pr-b.pr||b.g-a.g||b.seq-a.seq);const r=l[0];if(!r)return null;const o=l.find(x=>x!==r);
   const why=o&&r.pr<o.pr?'má jen „chci volno“, kolegyně nutný důvod':o&&r.g>o.g?`v měsíci se jí už vyhovělo ${r.g}× (kolegyni ${o.g}×)`:'zadala později';
   return {pin:r.pin,why}}
 function sporLive(sp){if(sp.status!=='open')return false;const s=sp.s;const open=sp.pins.filter(x=>{const w=wishOf(x,s);return w&&w.kolize&&w.spor===sp.id});
+  if(sp.kind==='S'&&s>=S.today&&open.length&&sp.pins.some(x=>get(x,s)==='S'&&wishOf(x,s)&&wishOf(x,s).v==='S'))return true;
   if(!open.length||s<S.today){sp.status='done';sp.end=nowTs();return false}return true}
 function sporFor(p){return (S.spor||[]).filter(sp=>sp.pins.includes(p.pin)&&sporLive(sp))}
 function sporYield(sp,pin,by){const st=SB[sp.store],s=sp.s,me=P[pin];const w=wishOf(pin,s);
+  if(sp.kind==='S'){const had=get(pin,s)==='S';delete S.wish[pin][s];
+    if(had){set(pin,s,'');const req=sp.pins.filter(x=>x!==pin&&get(x,s)!=='S'&&wishOf(x,s)&&wishOf(x,s).kolize&&legalAdd(P[x],s)).sort((a,b)=>(wishOf(a,s).seq||0)-(wishOf(b,s).seq||0))[0];
+      if(req){const q=wishOf(req,s);set(req,s,'S');q.kolize=false;delete q.spor;const sw=swapBack(pin,P[req],s,st);if(sw)mkChg(pin,req,s,sw,'V')}}
+    sp.res={pin,by,at:nowTs()};if(!sp.pins.some(x=>{const q=wishOf(x,s);return q&&q.kolize&&q.spor===sp.id})){sp.status='done';sp.end=nowTs()}
+    note('info',`Spor o směnu ${st.name} ${fmtD(s)}: vycouvala ${full(me)}${by==='ved'?' (rozhodlo vedení)':by==='app'?' (podle doporučení při zamčení)':''}.`);log(`spor o směnu ${st.name} ${fmtD(s)}: vycouvala ${full(me)} (${by})`);
+    return 'Díky! Spor je vyřešený.'}
   if(isW(get(pin,s))){delete S.wish[pin][s]}
   else{if(!legalAdd(me,s))return 'Nejde – porušil by se odpočinek';delete S.wish[pin][s];set(pin,s,'S')}
   /* uvolněné místo dostane ta s nejvyšší prioritou ze sporu, výměnou za jinou směnu (hodiny stejné) */
@@ -1319,6 +1328,9 @@ function sporYield(sp,pin,by){const st=SB[sp.store],s=sp.s,me=P[pin];const w=wis
   note('info',`Spor o volno ${st.name} ${fmtD(s)} vyřešen: přijde ${full(me)}${by==='ved'?' (rozhodlo vedení)':by==='app'?' (podle doporučení při zamčení)':' (dobrovolně)'}.`);
   log(`spor ${st.name} ${fmtD(s)}: přijde ${full(me)} (${by})`);return 'Díky! Spor je vyřešený, kolegyně dostane zprávu.'}
 function sporCard(sp,p,ved){const st=SB[sp.store],s=sp.s,rc=sporRec(sp);
+  if(sp.kind==='S'){const ym=s.slice(0,7);const ppl=sp.pins.filter(x=>wishOf(x,s)&&wishOf(x,s).v==='S').map(x=>`<span class="${rc&&rc.pin===x?'rec':''}" style="border-color:${rc&&rc.pin===x?'':colorOf(P[x])}"><b style="color:${colorOf(P[x])}">${esc(x===(p&&p.pin)?'Vy':short(P[x]))}</b> · chce práci${get(x,s)==='S'?' (má ji)':' (čeká)'} · ${sgnH(mbal(P[x],ym))} proti podílu${rc&&rc.pin===x?' · <b>doporučeno vycouvat</b>':''}</span>`).join('');
+    const btn=ved?sp.pins.filter(x=>wishOf(x,s)).map(x=>`<button class="btn sm${rc&&rc.pin===x?' primary':''}" data-act="sporYield" data-id="${sp.id}" data-pin="${x}">Vycouvá ${esc(short(P[x]))}</button>`).join(''):`<button class="btn ${rc&&rc.pin===p.pin?'primary':''} sm" data-act="sporYield" data-id="${sp.id}" data-pin="${p.pin}">Vycouvám</button>`;
+    return `<div class="req alert"><div><span class="chip warn">⚡ Spor o směnu</span> <b>${esc(st.name)} · ${fmtD(s)}</b> – směnu chce víc lidí, než je místo. Někdo musí vycouvat (kdo musí do práce, zadá „Musím“).</div><div class="spp">${ppl}</div><small class="muted">Doporučení aplikace: ${rc?`vycouvá <b>${esc(short(P[rc.pin]))}</b> – ${esc(rc.why)}`:'–'}. Když se nedomluvíte do zamčení (${fmtD(lockDate(ym))}), platí doporučení.</small><div class="row">${btn}</div></div>`}
   const ppl=sp.pins.filter(x=>wishOf(x,s)).map(x=>{const w=wishOf(x,s);return `<span class="${rc&&rc.pin===x?'rec':''}" style="border-color:${rc&&rc.pin===x?'':colorOf(P[x])}"><b style="color:${colorOf(P[x])}">${esc(x===(p&&p.pin)?'Vy':short(P[x]))}</b> · ${w.v==='X'?'nemůže':'chce volno'}${w.why?` (${esc(w.why)})`:''} · vyhověno ${wishGranted(P[x],s.slice(0,7),s)}×${rc&&rc.pin===x?' · <b>na řadě přijít</b>':''}</span>`}).join('');
   const btn=ved?sp.pins.filter(x=>wishOf(x,s)).map(x=>`<button class="btn sm${rc&&rc.pin===x?' primary':''}" data-act="sporYield" data-id="${sp.id}" data-pin="${x}">Přijde ${esc(short(P[x]))}</button>`).join(''):
     `<button class="btn ${rc&&rc.pin===p.pin?'primary':''} sm" data-act="sporYield" data-id="${sp.id}" data-pin="${p.pin}">Přijdu já</button>`;
@@ -2089,6 +2101,13 @@ function applyWish(pin,s,v,quiet){const p=P[pin],st=storeOf(p),i=dayInfo(st,s);i
     if(must){S.wish[pin][s]=w;set(pin,s,'S');const n2=coverage(st,s).length;
       if(!quiet)note('warn',`${full(p)} musí do práce ${fmtD(s)} – „Musím“ mají všichni na směně, ${st.name} bude mít ${n2} lidí (víc než ideál ${i.min}).`);
       return {ok:true,over:n2}}
+    {const rv=staffOf(st).filter(c=>c.pin!==pin&&get(c.pin,s)==='S'&&wq(c)===1);
+     if(rv.length){S.spor=S.spor||[];let sp=S.spor.find(x=>x.status==='open'&&x.kind==='S'&&x.store===st.id&&x.s===s);
+       if(!sp){sp={id:++S.seq,kind:'S',store:st.id,s,pins:[],at:nowTs(),status:'open'};S.spor.unshift(sp)}
+       [pin,...rv.map(c=>c.pin)].forEach(x=>{if(!sp.pins.includes(x))sp.pins.push(x)});w.kolize=true;w.spor=sp.id;w.blk=rv.map(c=>c.pin);S.wish[pin][s]=w;
+       rv.forEach(c=>{const q=wishOf(c.pin,s);q.spor=sp.id});const rc=sporRec(sp);
+       if(!quiet)note('warn',`Spor o směnu ${st.name} ${fmtD(s)}: chtějí ${sp.pins.map(x=>short(P[x])).join(', ')}, místo není. Doporučení: vycouvá ${rc?short(P[rc.pin]):'?'}.`);
+       return {kolize:true,spor:true,txt:`${fmtD(s)}: směnu chce i ${rv.map(c=>short(c)).join(', ')} a místo není – někdo musí vycouvat (Nabídky → Spor o směnu).${rc?` Doporučení: vycouvat by měla ${rc.pin===pin?'vy':short(P[rc.pin])} – ${rc.why}.`:''}`}}}
     w.kolize=true;w.blk=staffOf(st).filter(c=>c.pin!==pin&&wishOf(c.pin,s)&&wishOf(c.pin,s).v==='S').map(c=>c.pin);S.wish[pin][s]=w;
     return {kolize:true,txt:`${fmtD(s)}: prodejna je už plná${w.blk.length?` – směnu si dřív vyžádaly ${w.blk.map(c=>short(P[c])).join(', ')}`:''}. Požadavek je evidovaný, když se místo uvolní, dostanete ho.`}}
   S.wish[pin][s]=w;if(cur!==v&&!(v===''&&!isW(cur)&&cur!=='D'&&cur!=='X'))set(pin,s,v);applyMirror(pin,s,v);recheckWishes(st,s);return {ok:true}}
