@@ -499,7 +499,9 @@ function realToday(){const d=new Date();return d.getFullYear()+'-'+String(d.getM
 function migrate(){if(!S.mig80&&S.gen&&SB.opavaku){S.mig80=1;try{for(const [ym] of MONTHS){if(!S.gen[ym]||ym<S.today.slice(0,7))continue;const st=SB.opavaku;if(phase(ym)===1){generate(st,ym);if(fillHome(st))fillHomeStore(st,ym)}}}catch(e){}}
   if(S.lockAt&&!S.mig79){S.mig79=1;S.lockAt['2027-01']='2026-12-16';if((S.phase||{})['2027-01']===3){const L=(S.lock||{})['2027-01']||{};if(Object.values(L).every(x=>/automaticky/.test(x.by||''))){S.phase['2027-01']=1;delete S.lock['2027-01']}}}
   if(S.autoToday===undefined)S.autoToday=true;if(!S.lockAt){S.lockAt={'2027-01':'2026-12-16'};S.mig79=1}if(!S.bal)S.bal=[];if(!S.balNo)S.balNo={};if(!S.balTrig)S.balTrig={};
-  if(S.autoToday){const t=realToday();S.today=t<'2026-12-01'?'2026-12-01':t>'2027-12-31'?'2027-12-31':t}}
+  if(S.autoToday){const t=realToday();S.today=t<'2026-12-01'?'2026-12-01':t>'2027-12-31'?'2027-12-31':t}
+  /* nová verze s přísnější kontrolou odpočinku a ubíráním lidí navíc: otevřené měsíce jednou přepočítat samy (požadavky zůstávají) */
+  if(!S.mig87){S.mig87=1;if(S.gen&&Object.keys(S.gen).length&&S.phase)try{const ms=replanKeep();if(ms.length){S.notes=S.notes||[];S.notes.unshift({id:++S.seq,t:S.today,lv:'info',txt:`Nová verze aplikace: návrh ${ms.map(monthLabel).join(', ')} se sám přepočítal podle opravené kontroly odpočinku (požadavky prodejců zůstaly).`});(S.audit=S.audit||[]).unshift({t:new Date().toISOString(),who:'aplikace',txt:'automatický přepočet návrhu po aktualizaci (v87)'})}}catch(e){}}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}syncSched()}
 const get=(pin,s)=>(S.plan[pin]&&S.plan[pin][s])||'';
 let SV=0;
