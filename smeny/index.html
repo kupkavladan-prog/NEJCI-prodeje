@@ -1726,6 +1726,7 @@ function replanKeep(){const out=[];const t0=S.today;
     const keep=st=>leadPlanning(st,ym)&&S.leadInit&&S.leadInit[st.id+'|'+ym];
     PEOPLE.forEach(p=>{if(keep(storeOf(p)))return;monthDays(ym).forEach(s=>{if(s>=t0&&isW(get(p.pin,s))&&!(wishOf(p.pin,s)&&wishOf(p.pin,s).v==='S'&&get(p.pin,s)==='S'))set(p.pin,s,'');if(s>=t0)delete (S.moved||{})[p.pin+'|'+s]})});
     STORES.forEach(st=>{if(!keep(st))generate(st,ym)});fillNetwork(ym);STORES.filter(fillHome).forEach(st=>fillHomeStore(st,ym));
+    STORES.forEach(st=>{if(!keep(st))monthDays(ym).forEach(d=>trimOver(st,d))});
     PEOPLE.forEach(p=>monthDays(ym).forEach(s=>{const w=wishOf(p.pin,s);if(w&&w.kolize&&w.v!=='S'&&get(p.pin,s)!=='S')w.kolize=false}));out.push(ym)}
   SV++;return out}
 /* --- Vedení: pravidla (zákon a firma) a svátky – měnitelné bez programátora --- */
@@ -2151,8 +2152,14 @@ function autoFillMonth(ym){let n=0;const per=[];
       const free=()=>team.filter(c=>get(c.pin,s)===''&&!(wishOf(c.pin,s)&&wishOf(c.pin,s).v!=='S')&&!onVac(c.pin,s)&&legalAdd(c,s)&&planned(c,ym).total+i.h<=fond(c,ym)+4)
         .sort((a,b)=>(planned(a,ym).total-fairShare(a,ym))-(planned(b,ym).total-fairShare(b,ym))+(typOf(s)!=='wd'?12*(weekendsIn(a,ym)-weekendsIn(b,ym)):0));
       if(leadMissing(st,s)){const c=free().find(x=>x.lead);if(c){set(c.pin,s,'S');n++;per.push(short(c))}}
-      while(coverage(st,s).length<i.min){const c=free()[0];if(!c)break;set(c.pin,s,'S');n++;per.push(short(c))}}}
+      while(coverage(st,s).length<i.min){const c=free()[0];if(!c)break;set(c.pin,s,'S');n++;per.push(short(c))}
+      trimOver(st,s)}}
   return n}
+/* víc lidí než ideál (např. „Chci směnu“ ze starší verze, vedoucí navíc): ubrat toho, kdo si směnu nepřál a má v měsíci nejvíc hodin proti podílu */
+function trimOver(st,s){const i=dayInfo(st,s),ym=s.slice(0,7);if(!i.open||s<S.today||fillHome(st)||leadPlanning(st,ym))return 0;let k=0;
+  while(coverage(st,s).length>i.min){const c=coverage(st,s).filter(x=>x.store===st.id&&get(x.pin,s)==='S'&&!(wishOf(x.pin,s)&&wishOf(x.pin,s).v==='S'))
+      .sort((a,b)=>mbal(b,ym)-mbal(a,ym)).find(x=>{set(x.pin,s,'');const bad=leadMissing(st,s);set(x.pin,s,'S');return !bad});
+    if(!c)break;set(c.pin,s,'');k++;log(`${st.name} ${fmtD(s)}: ${short(c)} ubrána – na směně bylo víc lidí než ideál`)}return k}
 function leaderPanel(p){const st=storeOf(p);const iss=storeIssues(st,S.ym).filter(x=>x.lv!=='info');const wi=wishInboxHtml(st.id);const sw=S.req.filter(r=>(r.status==='accepted'||r.status==='nobody')&&P[r.from].store===st.id);
   return `<section class="card" style="border-color:var(--accent)"><div class="row between"><h2>Vedoucí prodejny · ${esc(st.name)}</h2><small>Rozhodujete vy. Vedení firmy to dostane, jen když to do termínu nevyřešíte (přání do 10., záskoky 2 dny předem).</small></div>
     ${wi||'<p class="empty">Žádná přání v kolizi.</p>'}
