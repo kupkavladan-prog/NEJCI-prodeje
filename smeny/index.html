@@ -1235,6 +1235,7 @@ function commitReq(pin,t,a,b,o){const p=P[pin],st=storeOf(p),msgs=[];const days=
         if(r.moved){rec.moved++;if(r.swap){rec.swp=(rec.swp||0)+1;msgs.push({lv:'info',txt:`${fmtD(s)}: převezme ${short(P[r.moved])}${r.lead?' (aby byla na prodejně vedoucí)':''}, vy místo toho jdete ${fmtD(r.swap)} (výměna – hodiny vám ani jí nechybí).`})}
           else msgs.push({lv:'info',txt:`${fmtD(s)}: vaši směnu převezme ${short(P[r.moved])} (+${fmtH(i.h)}, má nejméně hodin). Výměna nešla – budete o ${fmtH(i.h)} níž.`})}
         else if(r.took){rec.moved++;if(r.swap)rec.swp=(rec.swp||0)+1;msgs.push({lv:'info',txt:`${fmtD(s)}: prodejna je už plná – směnu vám přenechá ${short(P[r.took])}${r.swap?`, výměnou za vaši směnu ${fmtD(r.swap)} (hodiny vám ani jí nechybí)`:` (budete mít o ${fmtH(i.h)} víc, ona o ${fmtH(i.h)} méně)`}.`})}
+        else if(r.over){msgs.push({lv:'warn',txt:`${fmtD(s)}: „Musím“ mají všichni na směně – budete tam navíc, celkem ${r.over}. Vedení to vidí.`})}
         else if(r.kolize){rec.kol++;msgs.push({lv:'warn',txt:r.txt})}else ok++}
       else{const cur=get(pin,s);S.wish=S.wish||{};S.wish[pin]=S.wish[pin]||{};S.wishSeq=(S.wishSeq||0)+1;S.wish[pin][s]={v,at:rec.at,seq:S.wishSeq,late:true,why:o.why,note:o.note,rid:rec.id};
         if(v!=='S'&&isW(cur)){const r=makeAsk(pin,s);rec.ask++;msgs.push({lv:'warn',txt:`${fmtD(s)}: plán je už zamčený a máte směnu – aplikace nabídne výměnu nebo záskok${r.ranked.length?` (${r.ranked.slice(0,3).map(x=>short(P[x])).join(', ')})`:' – nikdo nemůže, rozhodne vedení'}. Do té doby je směna vaše.`})}
@@ -2025,6 +2026,7 @@ const WISH_L={S:'směna','':'volno',X:'nemůžu',D:'dovolená'};
 /* Pravidlo majitele (9. 12. 2026): požadavky jsou NUTNÉ (Nemůžu, lékař, dovolená) a NENUTNÉ (Chci volno).
    Do zamčení rozhoduje druh požadavku, ne pořadí zápisu: nutný má přednost před nenutným; u dvou nenutných vyhoví
    ta, které se v měsíci zatím vyhovělo méně. Dva nutné = kolize, rozhodne vedoucí / vedení (případně záskok). */
+const isMust=w=>!!(w&&w.v==='S'&&/^Musím/.test(w.why||''));
 const wishPrio=(v,w)=>v==='X'||v==='D'||(v==='S'&&w&&/^Musím/.test(w.why||''))?2:1;
 function wishGranted(c,ym,excl){return monthDays(ym).filter(d=>{if(d===excl)return false;const q=wishOf(c.pin,d);return q&&q.v===''&&!q.kolize&&!isW(get(c.pin,d))}).length}
 
@@ -2074,13 +2076,19 @@ function applyWish(pin,s,v,quiet){const p=P[pin],st=storeOf(p),i=dayInfo(st,s);i
      která na ten den nemá vlastní „Chci směnu“ (nejvíc hodin proti podílu), a výměnou dostane jinou směnu žadatelky → hodiny obou stejné. */
   if(v==='S'&&!isW(cur)&&cur!=='D'&&coverage(st,s).length>=i.min){const ym=s.slice(0,7);
     if(!legalAdd(p,s)){w.kolize=true;w.blk=[];S.wish[pin][s]=w;return {kolize:true,txt:`${fmtD(s)}: směna by porušila odpočinek – požadavek je evidovaný, rozhodne vedoucí.`}}
-    const cands=staffOf(st).filter(c=>c.pin!==pin&&activeIn(c,ym)&&get(c.pin,s)==='S'&&!(wishOf(c.pin,s)&&wishOf(c.pin,s).v==='S'))
-      .sort((x,y)=>mbal(y,ym)-mbal(x,ym));
+    /* „Musím do práce“ (nutné) vytlačí i toho, kdo jen „rád/a by“; „Rád/a bych“ jen toho, kdo si směnu nepřál. Když mají „Musím“ všichni, jdou všichni (např. školení). */
+    const must=isMust(w),wq=c=>{const q=wishOf(c.pin,s);return q&&q.v==='S'?(isMust(q)?2:1):0};
+    const cands=staffOf(st).filter(c=>c.pin!==pin&&activeIn(c,ym)&&get(c.pin,s)==='S'&&(wq(c)===0||(must&&wq(c)===1)))
+      .sort((x,y)=>wq(x)-wq(y)||mbal(y,ym)-mbal(x,ym));
     for(const sub of cands){set(sub.pin,s,'');set(pin,s,'S');if(leadMissing(st,s)){set(pin,s,cur);set(sub.pin,s,'S');continue}
       S.wish[pin][s]=w;S.moved=S.moved||{};S.moved[pin+'|'+s]={from:sub.pin,at:nowTs()};
       const sw=swapBack(sub.pin,p,s,st);if(sw){mkChg(pin,sub.pin,s,sw,'S');S.moved[pin+'|'+s].swap=sw;S.moved[sub.pin+'|'+sw]={from:pin,at:nowTs(),swap:s}}
-      if(!quiet)note('info',`${full(p)} chce směnu ${fmtD(s)} – prodejna je plná, směnu přenechala ${full(sub)}${sw?`, výměnou jde ${short(sub)} ${fmtD(sw)} místo ${short(p)}`:''}.`);
+      {const q=wishOf(sub.pin,s);if(q&&q.v==='S'){q.kolize=true;q.blk=[pin]}}
+      if(!quiet)note('info',`${full(p)} ${must?'musí do práce':'chce směnu'} ${fmtD(s)} – prodejna je plná, směnu přenechala ${full(sub)}${sw?`, výměnou jde ${short(sub)} ${fmtD(sw)} místo ${short(p)}`:''}.`);
       return {ok:true,took:sub.pin,swap:sw}}
+    if(must){S.wish[pin][s]=w;set(pin,s,'S');const n2=coverage(st,s).length;
+      if(!quiet)note('warn',`${full(p)} musí do práce ${fmtD(s)} – „Musím“ mají všichni na směně, ${st.name} bude mít ${n2} lidí (víc než ideál ${i.min}).`);
+      return {ok:true,over:n2}}
     w.kolize=true;w.blk=staffOf(st).filter(c=>c.pin!==pin&&wishOf(c.pin,s)&&wishOf(c.pin,s).v==='S').map(c=>c.pin);S.wish[pin][s]=w;
     return {kolize:true,txt:`${fmtD(s)}: prodejna je už plná${w.blk.length?` – směnu si dřív vyžádaly ${w.blk.map(c=>short(P[c])).join(', ')}`:''}. Požadavek je evidovaný, když se místo uvolní, dostanete ho.`}}
   S.wish[pin][s]=w;if(cur!==v&&!(v===''&&!isW(cur)&&cur!=='D'&&cur!=='X'))set(pin,s,v);applyMirror(pin,s,v);recheckWishes(st,s);return {ok:true}}
@@ -2157,9 +2165,10 @@ function autoFillMonth(ym){let n=0;const per=[];
   return n}
 /* víc lidí než ideál (např. „Chci směnu“ ze starší verze, vedoucí navíc): ubrat toho, kdo si směnu nepřál a má v měsíci nejvíc hodin proti podílu */
 function trimOver(st,s){const i=dayInfo(st,s),ym=s.slice(0,7);if(!i.open||s<S.today||fillHome(st)||leadPlanning(st,ym))return 0;let k=0;
-  while(coverage(st,s).length>i.min){const c=coverage(st,s).filter(x=>x.store===st.id&&get(x.pin,s)==='S'&&!(wishOf(x.pin,s)&&wishOf(x.pin,s).v==='S'))
-      .sort((a,b)=>mbal(b,ym)-mbal(a,ym)).find(x=>{set(x.pin,s,'');const bad=leadMissing(st,s);set(x.pin,s,'S');return !bad});
-    if(!c)break;set(c.pin,s,'');k++;log(`${st.name} ${fmtD(s)}: ${short(c)} ubrána – na směně bylo víc lidí než ideál`)}return k}
+  while(coverage(st,s).length>i.min){const wq=x=>{const q=wishOf(x.pin,s);return q&&q.v==='S'?(isMust(q)?2:1):0};
+    const c=coverage(st,s).filter(x=>x.store===st.id&&get(x.pin,s)==='S'&&wq(x)<2)
+      .sort((a,b)=>wq(a)-wq(b)||mbal(b,ym)-mbal(a,ym)).find(x=>{set(x.pin,s,'');const bad=leadMissing(st,s);set(x.pin,s,'S');return !bad});
+    if(!c)break;set(c.pin,s,'');{const q=wishOf(c.pin,s);if(q&&q.v==='S')q.kolize=true}k++;log(`${st.name} ${fmtD(s)}: ${short(c)} ubrána – na směně bylo víc lidí než ideál`)}return k}
 function leaderPanel(p){const st=storeOf(p);const iss=storeIssues(st,S.ym).filter(x=>x.lv!=='info');const wi=wishInboxHtml(st.id);const sw=S.req.filter(r=>(r.status==='accepted'||r.status==='nobody')&&P[r.from].store===st.id);
   return `<section class="card" style="border-color:var(--accent)"><div class="row between"><h2>Vedoucí prodejny · ${esc(st.name)}</h2><small>Rozhodujete vy. Vedení firmy to dostane, jen když to do termínu nevyřešíte (přání do 10., záskoky 2 dny předem).</small></div>
     ${wi||'<p class="empty">Žádná přání v kolizi.</p>'}
