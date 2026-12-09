@@ -584,7 +584,10 @@ function restIssues(p,ym){const md=monthDays(ym);const iv=intervals(p,fromDnum(d
 const onVac=(pin,s)=>S.vac.some(r=>r.pin===pin&&(r.status==='approved'||r.status==='proposed')&&r.opts&&r.opts[r.pick]&&s>=r.opts[r.pick].from&&s<=r.opts[r.pick].to);
 /* pravidelně nemůže (např. škola každé pondělí, období od–do) – tvrdé omezení pro plán, výměny i záskoky */
 function hardNo(p,s){let x=null;try{x=S.pref&&S.pref[p.pin]}catch(e){}if(!x||!x.no||!x.no.length)return false;return x.no.includes(dow(s))&&(!x.noFrom||s>=x.noFrom)&&(!x.noTo||s<=x.noTo)}
-function legalAdd(p,s,val='S'){if(isW(val)&&(onVac(p.pin,s)||hardNo(p,s)))return false;const ym=s.slice(0,7);const b=restIssues(p,ym).length;const old=get(p.pin,s);set(p.pin,s,val);const after=restIssues(p,ym);set(p.pin,s,old);
+/* firemní pravidlo: nejvýš 6 směn v kuse (zákon to nezakazuje, hlídá jen 35 h odpočinku v týdnu) */
+const MAX_RUN=6;
+function runWith(p,s){let a=0,d=dnum(s)-1;while(isW(get(p.pin,fromDnum(d)))){a++;d--}let b=0;d=dnum(s)+1;while(isW(get(p.pin,fromDnum(d)))){b++;d++}return a+1+b}
+function legalAdd(p,s,val='S'){if(isW(val)&&(onVac(p.pin,s)||hardNo(p,s)))return false;if(isW(val)&&runWith(p,s)>MAX_RUN)return false;const ym=s.slice(0,7);const b=restIssues(p,ym).length;const old=get(p.pin,s);set(p.pin,s,val);const after=restIssues(p,ym);set(p.pin,s,old);
   /* nepřidat směnu do týdne / ke dni, kde už odpočinek chybí (jinak by se porušení dál prodlužovalo) */
   const wk=monOf(s),nx=addDays(s,1);if(isW(val)&&after.some(x=>(x.t==='w'&&x.s===wk)||(x.t==='d'&&(x.s===s||x.s===nx))))return false;return after.length<=b}
 function streak(p,s){let n=0,d=dnum(s)-1;while(isW(get(p.pin,fromDnum(d)))){n++;d--}return n}
@@ -1537,6 +1540,26 @@ async function syncPush(){if(!SY.on||!SY.ready||!SY.key)return;const txt=JSON.st
     else syncBadge('⚠ neuloženo – '+(j.error||r.status),'bad')}
   catch(e){syncBadge('⚠ bez připojení – zkusím znovu','warn');SY.busy=false;clearTimeout(SY.t);SY.t=setTimeout(()=>{SY.t=null;syncPush()},10000);return}
   SY.busy=false}
+/* obnova ukázky ve společné verzi: smaže požadavky, dovolené i plány pro všechny testery a nahraje čistý stav na server */
+async function syncReset(){if(SY.busy||SY.reset)return;
+  if(!confirm('Obnovit ukázku pro VŠECHNY testery?\n\nSmažou se všechny požadavky, dovolené a ruční změny plánu. Nejde vrátit.'))return;
+  SY.reset=true;SY.ready=false;clearTimeout(SY.t);SY.t=null;syncBadge('☁ obnovuji ukázku…');
+  const loc={};LOCAL_KEYS.forEach(k=>{if(k in S)loc[k]=S[k]});
+  S=Object.assign(fresh(),loc);buildPeople();applyRules();render();
+  const txt=JSON.stringify(sharedOf());let ok=false,err='';
+  try{for(let i=0;i<4&&!ok;i++){
+      const g=await fetch(SYNC_URL+'/state?since=0',{headers:{'X-Key':SY.key},cache:'no-store'});
+      if(g.status===401){err='heslo nesedí';break}
+      const gj=await g.json();
+      const who=S.role==='vedeni'?S.leader:(P[S.pin]?full(P[S.pin]):'');
+      const r=await fetch(SYNC_URL+'/state',{method:'PUT',headers:{'X-Key':SY.key,'Content-Type':'application/json'},body:JSON.stringify({base:gj.v||0,data:JSON.parse(txt),who})});
+      const j=await r.json();
+      if(r.ok){SY.v=j.v;SY.last=txt;try{localStorage.setItem('nejci_smeny_v',String(j.v))}catch(e){}ok=true}
+      else if(r.status!==409){err=j.error||r.status;break}}}
+  catch(e){err='bez připojení'}
+  SY.reset=false;SY.ready=true;
+  if(ok){syncBadge('☁ uloženo');toast('Ukázka obnovena pro všechny')}
+  else{syncBadge('⚠ obnova se nepovedla – '+err,'bad');toast('Obnova se nepovedla: '+err)}}
 const $=id=>document.getElementById(id);
 function render(){
   autoLock();balanceAll();ensureMonth(S.ym);ensurePeriod(periodOf(S.today));MONTHS.forEach(([ym])=>{if(phase(ym)===1&&S.gen&&S.gen[ym])STORES.forEach(st=>initLeadMonth(st,ym))});
@@ -2123,7 +2146,7 @@ function applyWish(pin,s,v,quiet){const p=P[pin],st=storeOf(p),i=dayInfo(st,s);i
   /* Chci směnu na den, kdy je prodejna už plná (ideální obsazení): nepřidává se člověk navíc. Směnu přenechá kolegyně,
      která na ten den nemá vlastní „Chci směnu“ (nejvíc hodin proti podílu), a výměnou dostane jinou směnu žadatelky → hodiny obou stejné. */
   if(v==='S'&&!isW(cur)&&cur!=='D'&&coverage(st,s).length>=i.min){const ym=s.slice(0,7);
-    if(!legalAdd(p,s)){w.kolize=true;w.blk=[];S.wish[pin][s]=w;return {kolize:true,txt:`${fmtD(s)}: směna by porušila odpočinek – požadavek je evidovaný, rozhodne vedoucí.`}}
+    if(!legalAdd(p,s)){w.kolize=true;w.blk=[];S.wish[pin][s]=w;return {kolize:true,txt:`${fmtD(s)}: směna by porušila odpočinek nebo limit 6 dní v kuse – požadavek je evidovaný, rozhodne vedoucí.`}}
     /* „Musím do práce“ (nutné) vytlačí i toho, kdo jen „rád/a by“; „Rád/a bych“ jen toho, kdo si směnu nepřál. Když mají „Musím“ všichni, jdou všichni (např. školení). */
     const must=isMust(w),wq=c=>{const q=wishOf(c.pin,s);return q&&q.v==='S'?(isMust(q)?2:1):0};
     const cands=staffOf(st).filter(c=>c.pin!==pin&&activeIn(c,ym)&&get(c.pin,s)==='S'&&(wq(c)===0||(must&&wq(c)===1)))
@@ -2379,7 +2402,7 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
   if(a==='role'){S.role=b.dataset.v;S.store=null;render();return}
   if(a==='syKey'){const k=($('syKey').value||'').trim();if(!k)return;try{localStorage.setItem('nejci_smeny_key',k)}catch(e){}SY.key=k;$('sheet').hidden=true;syncPull(true);return}
-  if(a==='reset'&&SY.on){toast('Ve společné verzi nejde – data sdílejí všichni testeři.');return}
+  if(a==='reset'&&SY.on){syncReset();return}
   if(a==='reset'){S=fresh();buildPeople();applyRules();try{localStorage.removeItem(KEY)}catch(e){}render();toast('Ukázka obnovena');return}
   if(a==='phase'){const n=+b.dataset.v;const ym=S.ym;const was=phase(ym);S.phase[ym]=n;
     if(was===1&&n>1){const k=autoFillMonth(ym);note('info',`Uzávěrka přání ${monthLabel(ym)}: aplikace doplnila ${k} ${k===1?'směnu':k<5?'směny':'směn'} podle spravedlivého podílu (nikomu na den, kdy si přál volno).`);log(`uzávěrka přání ${monthLabel(ym)} – automaticky doplněno ${k} směn`)}
