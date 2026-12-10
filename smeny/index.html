@@ -501,6 +501,7 @@ function migrate(){if(!S.mig80&&S.gen&&SB.opavaku){S.mig80=1;try{for(const [ym] 
   if(S.autoToday===undefined)S.autoToday=true;if(!S.lockAt){S.lockAt={'2027-01':'2026-12-16'};S.mig79=1}if(!S.bal)S.bal=[];if(!S.balNo)S.balNo={};if(!S.balTrig)S.balTrig={};
   if(S.autoToday){const t=realToday();S.today=t<'2026-12-01'?'2026-12-01':t>'2027-12-31'?'2027-12-31':t}
   /* nová verze s přísnější kontrolou odpočinku a ubíráním lidí navíc: otevřené měsíce jednou přepočítat samy (požadavky zůstávají) */
+  if(!S.mig92){S.mig92=1;(S.vac||[]).filter(r=>r.status==='cancelled'&&r.opts&&r.opts[r.pick]).forEach(r=>{const o=r.opts[r.pick];let hit=false;for(let d=o.from;d<=o.to;d=addDays(d,1))if((S.plan[r.pin]||{})[d]==='D'&&!(S.vac||[]).some(x=>x!==r&&x.pin===r.pin&&x.status==='approved'&&x.opts[x.pick].from<=d&&x.opts[x.pick].to>=d))hit=true;if(hit){r.status='approved';delete r.undo;unVac(r);r.status='cancelled'}})}
   if(!S.mig87){S.mig87=1;if(S.gen&&Object.keys(S.gen).length&&S.phase)try{const ms=replanKeep();if(ms.length){S.notes=S.notes||[];S.notes.unshift({id:nid(),t:S.today,lv:'info',txt:`Nová verze aplikace: návrh ${ms.map(monthLabel).join(', ')} se sám přepočítal podle opravené kontroly odpočinku (požadavky prodejců zůstaly).`});(S.audit=S.audit||[]).unshift({t:new Date().toISOString(),who:'aplikace',txt:'automatický přepočet návrhu po aktualizaci (v87)'})}}catch(e){}}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}syncSched()}
 const get=(pin,s)=>(S.plan[pin]&&S.plan[pin][s])||'';
@@ -584,10 +585,7 @@ function restIssues(p,ym){const md=monthDays(ym);const iv=intervals(p,fromDnum(d
 const onVac=(pin,s)=>S.vac.some(r=>r.pin===pin&&(r.status==='approved'||r.status==='proposed')&&r.opts&&r.opts[r.pick]&&s>=r.opts[r.pick].from&&s<=r.opts[r.pick].to);
 /* pravidelně nemůže (např. škola každé pondělí, období od–do) – tvrdé omezení pro plán, výměny i záskoky */
 function hardNo(p,s){let x=null;try{x=S.pref&&S.pref[p.pin]}catch(e){}if(!x||!x.no||!x.no.length)return false;return x.no.includes(dow(s))&&(!x.noFrom||s>=x.noFrom)&&(!x.noTo||s<=x.noTo)}
-/* firemní pravidlo: nejvýš 6 směn v kuse (zákon to nezakazuje, hlídá jen 35 h odpočinku v týdnu) */
-const MAX_RUN=6;
-function runWith(p,s){let a=0,d=dnum(s)-1;while(isW(get(p.pin,fromDnum(d)))){a++;d--}let b=0;d=dnum(s)+1;while(isW(get(p.pin,fromDnum(d)))){b++;d++}return a+1+b}
-function legalAdd(p,s,val='S'){if(isW(val)&&(onVac(p.pin,s)||hardNo(p,s)))return false;if(isW(val)&&runWith(p,s)>MAX_RUN)return false;const ym=s.slice(0,7);const b=restIssues(p,ym).length;const old=get(p.pin,s);set(p.pin,s,val);const after=restIssues(p,ym);set(p.pin,s,old);
+function legalAdd(p,s,val='S'){if(isW(val)&&(onVac(p.pin,s)||hardNo(p,s)))return false;const ym=s.slice(0,7);const b=restIssues(p,ym).length;const old=get(p.pin,s);set(p.pin,s,val);const after=restIssues(p,ym);set(p.pin,s,old);
   /* nepřidat směnu do týdne / ke dni, kde už odpočinek chybí (jinak by se porušení dál prodlužovalo) */
   const wk=monOf(s),nx=addDays(s,1);if(isW(val)&&after.some(x=>(x.t==='w'&&x.s===wk)||(x.t==='d'&&(x.s===s||x.s===nx))))return false;return after.length<=b}
 function streak(p,s){let n=0,d=dnum(s)-1;while(isW(get(p.pin,fromDnum(d)))){n++;d--}return n}
@@ -922,9 +920,14 @@ function recheckVac(){S.vac.filter(isPend).sort((a,b)=>a.id-b.id).forEach(r=>{co
   if(o){const x=trySim(r,o.from,o.to);Object.assign(o,{vh:x.vh,n:x.vd.length,adds:x.adds,fails:x.fails,soft:x.soft,nolead:x.nolead});
     if(!x.fails.length&&!(strained(o)&&blockers(r,o).length)){r.status='proposed';r.blk=[];return}}
   placeVacFair(r)})}
+/* zrušení schválené dovolené vrátí plán: prodejce zpět do směny, záskok pryč */
+function unVac(r){if(!r||r.status!=='approved')return;const o=r.opts&&r.opts[r.pick];if(!o)return;
+  if(r.undo){r.undo.slice().reverse().forEach(([pin,d,v])=>{const cur=get(pin,d);if(pin===r.pin?cur==='D':o.adds.some(x=>x.pin===pin&&x.s===d&&x.val===cur))set(pin,d,v)})}
+  else{for(let d=o.from;d<=o.to;d=addDays(d,1))if(get(r.pin,d)==='D')set(r.pin,d,'S');(o.adds||[]).forEach(x=>{if(get(x.pin,x.s)===x.val)set(x.pin,x.s,'')})}
+  note('info',`Zrušena schválená dovolená ${full(P[r.pin])} ${fmtD(o.from)}${o.to!==o.from?'–'+fmtD(o.to):''} – plán vrácen (${full(P[r.pin])} zpět ve směně${o.adds&&o.adds.length?', záskok zrušen':''}).`);log(`zrušil dovolenou ${full(P[r.pin])} ${fmtD(o.from)}–${fmtD(o.to)} a vrátil plán`)}
 function approveVac(req,silent){const p=P[req.pin],o=req.opts[req.pick];const chk=simulateVac(p,o.from,o.to);
   if(chk.fails.length){placeVac(req);if(!silent)toast('Termín už nejde, plán se změnil – aplikace navrhla nový');return false}
-  simulateVac(p,o.from,o.to,true);req.status='approved';req.by=silent?LEADERS[0]:S.leader;
+  {const u=[];for(let d=o.from;d<=o.to;d=addDays(d,1))u.push([req.pin,d,get(req.pin,d)]);(o.adds||[]).forEach(x=>u.push([x.pin,x.s,get(x.pin,x.s)]));req.undo=u}simulateVac(p,o.from,o.to,true);req.status='approved';req.by=silent?LEADERS[0]:S.leader;
   if(!silent){const late=dnum(o.from)-dnum(S.today)<RU('notice');note('ok',`Dovolená schválena: ${full(p)} ${fmtD(o.from)}–${fmtD(o.to)} (${fmtH(o.vh)}).${late?' Pozor: méně než 14 dní předem – jen po dohodě s prodejcem.':' Písemné oznámení odchází prodejci.'}`);
     log(`schválil dovolenou ${full(p)} ${fmtD(o.from)}–${fmtD(o.to)}`)}
   return true}
@@ -1272,7 +1275,7 @@ function rqDropDay(pin,s){(S.rq||[]).filter(r=>r.pin===pin&&!r.cancel&&r.t!=='D'
   const r2={...r,id:nid(),a:addDays(s,1)};r.b=addDays(s,-1);S.rq.unshift(r2);
   rangeDays(r2.a,r2.b).forEach(d=>{const w=wishOf(pin,d);if(w&&w.rid===r.id)w.rid=r2.id;const L=((S.lek||{})[pin]||{})[d];if(L&&L.rid===r.id)L.rid=r2.id;const Pt=((S.part||{})[pin]||{})[d];if(Pt&&Pt.rid===r.id)Pt.rid=r2.id})})}
 function cancelRq(rec){rec.cancel=nowTs();const pin=rec.pin;
-  if(rec.t==='D'){const r=S.vac.find(x=>x.id===rec.vac);if(r){r.status='cancelled';recheckVac()}}
+  if(rec.t==='D'){const r=S.vac.find(x=>x.id===rec.vac);if(r){unVac(r);r.status='cancelled';recheckVac()}}
   else if(rec.t==='L'){const L=(S.lek||{})[pin]||{};for(const s in L)if(L[s].rid===rec.id)delete L[s]}
   else if(rec.part){const L=(S.part||{})[pin]||{};for(const s in L)if(L[s].rid===rec.id)delete L[s]}
   else rangeDays(rec.a,rec.b).forEach(s=>{const w=wishOf(pin,s);if(w&&w.rid===rec.id)cancelWish(pin,s)});
@@ -1540,26 +1543,6 @@ async function syncPush(){if(!SY.on||!SY.ready||!SY.key)return;const txt=JSON.st
     else syncBadge('⚠ neuloženo – '+(j.error||r.status),'bad')}
   catch(e){syncBadge('⚠ bez připojení – zkusím znovu','warn');SY.busy=false;clearTimeout(SY.t);SY.t=setTimeout(()=>{SY.t=null;syncPush()},10000);return}
   SY.busy=false}
-/* obnova ukázky ve společné verzi: smaže požadavky, dovolené i plány pro všechny testery a nahraje čistý stav na server */
-async function syncReset(){if(SY.busy||SY.reset)return;
-  if(!confirm('Obnovit ukázku pro VŠECHNY testery?\n\nSmažou se všechny požadavky, dovolené a ruční změny plánu. Nejde vrátit.'))return;
-  SY.reset=true;SY.ready=false;clearTimeout(SY.t);SY.t=null;syncBadge('☁ obnovuji ukázku…');
-  const loc={};LOCAL_KEYS.forEach(k=>{if(k in S)loc[k]=S[k]});
-  S=Object.assign(fresh(),loc);buildPeople();applyRules();render();
-  const txt=JSON.stringify(sharedOf());let ok=false,err='';
-  try{for(let i=0;i<4&&!ok;i++){
-      const g=await fetch(SYNC_URL+'/state?since=0',{headers:{'X-Key':SY.key},cache:'no-store'});
-      if(g.status===401){err='heslo nesedí';break}
-      const gj=await g.json();
-      const who=S.role==='vedeni'?S.leader:(P[S.pin]?full(P[S.pin]):'');
-      const r=await fetch(SYNC_URL+'/state',{method:'PUT',headers:{'X-Key':SY.key,'Content-Type':'application/json'},body:JSON.stringify({base:gj.v||0,data:JSON.parse(txt),who})});
-      const j=await r.json();
-      if(r.ok){SY.v=j.v;SY.last=txt;try{localStorage.setItem('nejci_smeny_v',String(j.v))}catch(e){}ok=true}
-      else if(r.status!==409){err=j.error||r.status;break}}}
-  catch(e){err='bez připojení'}
-  SY.reset=false;SY.ready=true;
-  if(ok){syncBadge('☁ uloženo');toast('Ukázka obnovena pro všechny')}
-  else{syncBadge('⚠ obnova se nepovedla – '+err,'bad');toast('Obnova se nepovedla: '+err)}}
 const $=id=>document.getElementById(id);
 function render(){
   autoLock();balanceAll();ensureMonth(S.ym);ensurePeriod(periodOf(S.today));MONTHS.forEach(([ym])=>{if(phase(ym)===1&&S.gen&&S.gen[ym])STORES.forEach(st=>initLeadMonth(st,ym))});
@@ -2146,7 +2129,7 @@ function applyWish(pin,s,v,quiet){const p=P[pin],st=storeOf(p),i=dayInfo(st,s);i
   /* Chci směnu na den, kdy je prodejna už plná (ideální obsazení): nepřidává se člověk navíc. Směnu přenechá kolegyně,
      která na ten den nemá vlastní „Chci směnu“ (nejvíc hodin proti podílu), a výměnou dostane jinou směnu žadatelky → hodiny obou stejné. */
   if(v==='S'&&!isW(cur)&&cur!=='D'&&coverage(st,s).length>=i.min){const ym=s.slice(0,7);
-    if(!legalAdd(p,s)){w.kolize=true;w.blk=[];S.wish[pin][s]=w;return {kolize:true,txt:`${fmtD(s)}: směna by porušila odpočinek nebo limit 6 dní v kuse – požadavek je evidovaný, rozhodne vedoucí.`}}
+    if(!legalAdd(p,s)){w.kolize=true;w.blk=[];S.wish[pin][s]=w;return {kolize:true,txt:`${fmtD(s)}: směna by porušila odpočinek – požadavek je evidovaný, rozhodne vedoucí.`}}
     /* „Musím do práce“ (nutné) vytlačí i toho, kdo jen „rád/a by“; „Rád/a bych“ jen toho, kdo si směnu nepřál. Když mají „Musím“ všichni, jdou všichni (např. školení). */
     const must=isMust(w),wq=c=>{const q=wishOf(c.pin,s);return q&&q.v==='S'?(isMust(q)?2:1):0};
     const cands=staffOf(st).filter(c=>c.pin!==pin&&activeIn(c,ym)&&get(c.pin,s)==='S'&&(wq(c)===0||(must&&wq(c)===1)))
@@ -2402,7 +2385,7 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
   if(a==='role'){S.role=b.dataset.v;S.store=null;render();return}
   if(a==='syKey'){const k=($('syKey').value||'').trim();if(!k)return;try{localStorage.setItem('nejci_smeny_key',k)}catch(e){}SY.key=k;$('sheet').hidden=true;syncPull(true);return}
-  if(a==='reset'&&SY.on){syncReset();return}
+  if(a==='reset'&&SY.on){toast('Ve společné verzi nejde – data sdílejí všichni testeři.');return}
   if(a==='reset'){S=fresh();buildPeople();applyRules();try{localStorage.removeItem(KEY)}catch(e){}render();toast('Ukázka obnovena');return}
   if(a==='phase'){const n=+b.dataset.v;const ym=S.ym;const was=phase(ym);S.phase[ym]=n;
     if(was===1&&n>1){const k=autoFillMonth(ym);note('info',`Uzávěrka přání ${monthLabel(ym)}: aplikace doplnila ${k} ${k===1?'směnu':k<5?'směny':'směn'} podle spravedlivého podílu (nikomu na den, kdy si přál volno).`);log(`uzávěrka přání ${monthLabel(ym)} – automaticky doplněno ${k} směn`)}
@@ -2449,7 +2432,7 @@ document.addEventListener('click',e=>{
   if(a==='vacAll'){const x=allocateAll();render();toast(`Schváleno ${x.ok}${x.alt?`, z toho ${x.alt} v jiném termínu`:''}${x.no?` · ${x.no} nejde`:''}`);return}
   if(a==='kidsT'){S.kids=S.kids||{};S.kids[S.pin]=!S.kids[S.pin];render();return}
   if(a==='vacNo'){const r=S.vac.find(x=>x.id===+b.dataset.id);r.status='rejected';note('info',`Dovolená ${full(P[r.pin])} zamítnuta.`);log(`zamítl dovolenou ${full(P[r.pin])}`);recheckVac();render();return}
-  if(a==='vacCancel'){const r=S.vac.find(x=>x.id===+b.dataset.id);r.status='cancelled';recheckVac();render();return}
+  if(a==='vacCancel'){const r=S.vac.find(x=>x.id===+b.dataset.id);unVac(r);r.status='cancelled';recheckVac();render();return}
   if(a==='vacTry'){const r=S.vac.find(x=>x.id===+b.dataset.id);const f=$('vcF'+r.id).value,t=$('vcT'+r.id).value;
     if(!f||!t||t<f){toast('Vyplňte od–do');return}if(f<S.today){toast('Termín nemůže začít v minulosti');return}
     const x=trySim(r,f,t);if(!x.vd.length){toast('V tomto termínu nemá žádnou směnu – dovolená by byla 0 h');return}
