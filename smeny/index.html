@@ -1518,8 +1518,10 @@ function jMerge(b,l,r){if(jEq(l,b))return r;if(jEq(r,b))return l;
     const ids=[...l.filter(x=>!(x.id in bm)&&!(x.id in rm)).map(x=>x.id),...r.map(x=>x.id),...l.filter(x=>x.id in bm&&!(x.id in rm)).map(x=>x.id)];
     const out=[];const seen=new Set();for(const id of ids){if(seen.has(id))continue;seen.add(id);const v=jMerge(bm[id],lm[id],rm[id]);if(v!==undefined)out.push(v)}return out}
   return l}
-function syncApply(d,v){const loc={};LOCAL_KEYS.forEach(k=>{if(k in S)loc[k]=S[k]});S=Object.assign({},d,loc);buildPeople();applyRules();migrate();
-  SY.v=v;try{localStorage.setItem('nejci_smeny_v',String(v))}catch(e){}SY.last=JSON.stringify(sharedOf())}
+function syncApply(d,v){const loc={};LOCAL_KEYS.forEach(k=>{if(k in S)loc[k]=S[k]});S=Object.assign({},d,loc);const pre=JSON.stringify(sharedOf());buildPeople();applyRules();migrate();
+  SY.v=v;try{localStorage.setItem('nejci_smeny_v',String(v))}catch(e){}
+  /* nová migrace změnila sdílená data → odeslat (jinak by oprava zůstala jen v tomto zařízení) */
+  const migd=Object.keys(S).some(k=>/^mig\d+$/.test(k)&&S[k]!==d[k]);SY.last=migd?pre:JSON.stringify(sharedOf());if(migd)setTimeout(()=>syncSched(),800)}
 async function syncPull(first){if(!SY.on||!SY.key||SY.busy||SY.t)return;SY.busy=true;
   try{const r=await fetch(SYNC_URL+'/state?since='+(first?0:SY.v),{headers:{'X-Key':SY.key},cache:'no-store'});
     if(r.status===401){SY.busy=false;try{localStorage.removeItem('nejci_smeny_key')}catch(e){}SY.key='';syncAskKey('Heslo nesedí. Zkuste ho zadat znovu.');return}
