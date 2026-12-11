@@ -12,7 +12,7 @@
    PICTURE: samotná tabule prodejen s barevnými kartami podle stáří a termínu
    COLOUR+TYPE: magentový pruh, bílá, semafor stavů; Space Grotesk + Inter
    LAYOUT: pruh s čísly, filtry, tabule / kalendář / seznam */
-:root{color-scheme:light dark;--bg:light-dark(#f3f5fa,#0a0d18);--card:light-dark(#fff,#141a2c);--ink:light-dark(#0d1220,#e8ecf6);--mut:light-dark(#5b6478,#98a2ba);--line:light-dark(#dde2ee,#26304a);--co:#d0007f;--red:light-dark(#d4142a,#ff5a6a);--redbg:light-dark(#ffe8ea,#3a1219);--or:light-dark(#c25a00,#ffa04a);--orbg:light-dark(#fff1e0,#3a2510);--bl:light-dark(#1f2433,#e8ecf6);--blbg:light-dark(#eef0f5,#1c2338);--gr:light-dark(#11804a,#4fd48f);--grbg:light-dark(#e5f6ec,#0f2e1f)}
+:root{color-scheme:light dark;--bg:light-dark(#f3f5fa,#0a0d18);--card:light-dark(#fff,#141a2c);--ink:light-dark(#0d1220,#e8ecf6);--mut:light-dark(#5b6478,#98a2ba);--line:light-dark(#dde2ee,#26304a);--co:#9e1b57;--red:light-dark(#d4142a,#ff5a6a);--redbg:light-dark(#ffe8ea,#3a1219);--or:light-dark(#c25a00,#ffa04a);--orbg:light-dark(#fff1e0,#3a2510);--bl:light-dark(#1f2433,#e8ecf6);--blbg:light-dark(#eef0f5,#1c2338);--gr:light-dark(#11804a,#4fd48f);--grbg:light-dark(#e5f6ec,#0f2e1f)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
@@ -156,7 +156,7 @@ tr[data-id]{cursor:pointer}
 .danger{color:var(--red)}
 #err{color:var(--red);font-size:14px;min-height:1em}
 .chk{border:0;padding:0;margin:0}.chk legend{font-size:13px;color:var(--mut);font-weight:600;padding:0;margin-bottom:4px}
-#iAs,.opts{display:flex;flex-wrap:wrap;gap:6px}#iAs label,.opts label{display:flex;align-items:center;gap:6px;min-height:34px;padding:0 10px;font-size:14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);cursor:pointer}#iAs label:has(input:checked),.opts label:has(input:checked){border-color:var(--co);background:light-dark(#fde8f3,#3a1029);color:var(--co);font-weight:600}#iAs input,.opts input{width:16px;height:16px;margin:0;accent-color:var(--co)}
+#iAs,.opts{display:flex;flex-wrap:wrap;gap:6px}#iAs label,.opts label{display:flex;align-items:center;gap:6px;min-height:34px;padding:0 10px;font-size:14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);cursor:pointer}#iAs label:has(input:checked),.opts label:has(input:checked){border-color:var(--co);background:light-dark(#f6e6ee,#3a1029);color:var(--co);font-weight:600}#iAs input,.opts input{width:16px;height:16px;margin:0;accent-color:var(--co)}
 </style>
 <div class="dlg" id="dlg" role="dialog" aria-modal="true">
   <form class="box" id="form">
