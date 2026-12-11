@@ -1270,12 +1270,12 @@ function revertWish(pin,s,w){const p=P[pin];if(!p||w.kolize||phase(s.slice(0,7))
   const back=(from,to,d)=>{if(get(from,d)!=='S'||isW(get(to,d)))return false;set(from,d,'');if(!legalAdd(P[to],d)){set(from,d,'S');return false}set(to,d,'S');delete M[to+'|'+d];delete M[from+'|'+d];return true};
   if(w.v==='S'){if(get(pin,s)!=='S')return;const mv=M[pin+'|'+s];
     if(mv&&mv.from&&P[mv.from]){const sw=mv.swap;if(back(pin,mv.from,s)&&sw&&M[mv.from+'|'+sw]&&M[mv.from+'|'+sw].from===pin)back(mv.from,pin,sw)}
-    else if(coverage(st,s).length-1>=i.min){set(pin,s,'')}
+    else if(w.prev!=='S'&&coverage(st,s).length-1>=i.min){set(pin,s,'')}
     return}
   if(isW(get(pin,s)))return;
   const sub=staffOf(st).find(c=>c.pin!==pin&&M[c.pin+'|'+s]&&M[c.pin+'|'+s].from===pin&&get(c.pin,s)==='S');
   if(sub){const sw=M[sub.pin+'|'+s].swap;if(back(sub.pin,pin,s)&&sw&&M[pin+'|'+sw]&&M[pin+'|'+sw].from===sub.pin)back(pin,sub.pin,sw)}
-  else if((get(pin,s)===''||get(pin,s)==='X')&&coverage(st,s).length<i.min&&legalAdd(p,s))set(pin,s,'S')}
+  else if((get(pin,s)===''||get(pin,s)==='X')&&(w.prev==='S'||coverage(st,s).length<i.min)&&legalAdd(p,s))set(pin,s,'S')}
 function cancelWish(pin,s){const w=wishOf(pin,s);if(!w)return;if(w.dpp&&P[w.dpp]&&get(w.dpp,s)==='S'){dppOut(P[pin],P[w.dpp],s);delete (S.wish[pin]||{})[s];return}delete S.wish[pin][s];if(w.v==='X'&&get(pin,s)==='X')set(pin,s,'');revertWish(pin,s,w);const cur=get(pin,s);
   S.req.filter(r=>r.from===pin&&r.s===s&&r.status==='open').forEach(r=>r.status='closed');if(phase(s.slice(0,7))===1)recheckWishes(storeOf(P[pin]),s)}
 /* z požadavků (Moje požadavky) odebrat jeden den – rozsah se zkrátí nebo rozdělí */
@@ -1530,7 +1530,7 @@ function jMerge(b,l,r){if(jEq(l,b))return r;if(jEq(r,b))return l;
 function syncApply(d,v){const loc={};LOCAL_KEYS.forEach(k=>{if(k in S)loc[k]=S[k]});S=Object.assign({},d,loc);const pre=JSON.stringify(sharedOf());buildPeople();applyRules();migrate();
   SY.v=v;try{localStorage.setItem('nejci_smeny_v',String(v))}catch(e){}
   /* nová migrace změnila sdílená data → odeslat (jinak by oprava zůstala jen v tomto zařízení) */
-  const migd=Object.keys(S).some(k=>/^mig\d+$/.test(k)&&S[k]!==d[k]);SY.last=migd?pre:JSON.stringify(sharedOf());if(migd)setTimeout(()=>syncSched(),800)}
+  const migd=CHK_N>0||Object.keys(S).some(k=>/^mig\d+$/.test(k)&&S[k]!==d[k]);SY.last=migd?pre:JSON.stringify(sharedOf());if(migd)setTimeout(()=>syncSched(),800)}
 async function syncPull(first){if(!SY.on||!SY.key||SY.busy||SY.t)return;SY.busy=true;
   try{const r=await fetch(SYNC_URL+'/state?since='+(first?0:SY.v),{headers:{'X-Key':SY.key},cache:'no-store'});
     if(r.status===401){SY.busy=false;try{localStorage.removeItem('nejci_smeny_key')}catch(e){}SY.key='';syncAskKey('Heslo nesedí. Zkuste ho zadat znovu.');return}
@@ -1642,7 +1642,7 @@ function renderNetwork(){
     <section class="card"><div class="row between"><div><b>Přepočítat návrh</b><br><small class="muted">Otevřené měsíce (Přání a Kontrola) aplikace znovu sestaví podle aktuálních pravidel, preferencí a požadavků. Požadavky, dovolené, nepřítomnosti, preference a počáteční stavy zůstanou; dny, které už proběhly, a zamčené měsíce se nemění.</small></div><button class="btn primary" data-act="replanKeep">Přepočítat návrh</button></div></section>
     ${sporInboxHtml()}
     <section class="card"><div class="row between"><div><b>Vyrovnání hodin v zamčených měsících</b><br><small class="muted">Po nemoci a záskocích aplikace navrhne převod směny od toho, kdo má v měsíci nejvíc odpracovaných hodin proti spravedlivému podílu, k tomu, kdo má nejméně. Dovolená se počítá jako odpracovaná, nemoc podle pravidla (teď: ${+RU('balSick')?'jako odpracovaná':'po návratu se dorovná, nejvýš do fondu'}). Převod platí, až souhlasí oba; vedení ho může provést po telefonické dohodě.</small></div><button class="btn" data-act="balRun">Vyrovnat hodiny teď</button></div>${balInboxHtml()}</section>
-    ${sentInboxHtml(null)}${wishInboxHtml(null,true)}<section class="card"><h3>Nepřítomnosti a záskoky</h3>${coverInboxHtml()}</section>
+    ${sentInboxHtml(null)}${wishInboxHtml(null,true)}${chkHtml()}<section class="card"><h3>Nepřítomnosti a záskoky</h3>${coverInboxHtml()}</section>
     <section class="card"><h3>Hlídání</h3>${watchHtml()}</section>
     <section class="card"><h3>Přesčasy ke schválení</h3>${otInboxHtml()}</section>
     <section class="card"><h3>Výměny směn ke schválení</h3>${inboxHtml(null,true)}</section>
@@ -2116,8 +2116,11 @@ function swapBack(pin,sub,s,st){const p=P[pin],ym=s.slice(0,7),we=typOf(s)!=='wd
   for(const d of days){if(!legalAdd(p,d))continue;set(sub.pin,d,'');set(pin,d,'S');if(leadMissing(st,d)){set(pin,d,'');set(sub.pin,d,'S');continue}return d}
   return null}
 function applyWish(pin,s,v,quiet){const p=P[pin],st=storeOf(p),i=dayInfo(st,s);if(!i.open||!activeIn(p,s.slice(0,7)))return {skip:true};
-  S.wish=S.wish||{};S.wish[pin]=S.wish[pin]||{};S.wishSeq=(S.wishSeq||0)+1;const cur=get(pin,s);
-  const prev=wishOf(pin,s);const w={v,at:prev&&prev.v===v?prev.at:nowTs(),seq:prev&&prev.v===v?prev.seq:S.wishSeq,why:CUR_WHY||(prev&&prev.why)||''};
+  S.wish=S.wish||{};S.wish[pin]=S.wish[pin]||{};S.wishSeq=(S.wishSeq||0)+1;let cur=get(pin,s);
+  let prev=wishOf(pin,s);
+  /* přepsání jiným požadavkem: nejdřív vrátit dopady starého (kolegyně, výměna, ✕) */
+  if(prev&&prev.v!==v&&!prev.kolize){delete S.wish[pin][s];if(prev.v==='X'&&get(pin,s)==='X')set(pin,s,'');revertWish(pin,s,prev);cur=get(pin,s);prev=null}
+  const w={prev:cur,v,at:prev&&prev.v===v?prev.at:nowTs(),seq:prev&&prev.v===v?prev.seq:S.wishSeq,why:CUR_WHY||(prev&&prev.why)||''};
   /* vedoucí (Opava): když si jedna vezme volno a v pracovní den by nezůstala žádná vedoucí, směnu převezme druhá vedoucí (a výměnou se jim srovnají hodiny) */
   let needL=false;if(v!=='S'&&cur==='S'&&p.lead){set(pin,s,'');needL=leadMissing(st,s);set(pin,s,'S')}
   if(needL&&coverage(st,s).length-1>=i.exc){const ym=s.slice(0,7);
@@ -2178,13 +2181,36 @@ function applyWish(pin,s,v,quiet){const p=P[pin],st=storeOf(p),i=dayInfo(st,s);i
     w.kolize=true;w.blk=staffOf(st).filter(c=>c.pin!==pin&&wishOf(c.pin,s)&&wishOf(c.pin,s).v==='S').map(c=>c.pin);S.wish[pin][s]=w;
     return {kolize:true,txt:`${fmtD(s)}: prodejna je už plná${w.blk.length?` – směnu si dřív vyžádaly ${w.blk.map(c=>short(P[c])).join(', ')}`:''}. Požadavek je evidovaný, když se místo uvolní, dostanete ho.`}}
   S.wish[pin][s]=w;if(cur!==v&&!(v===''&&!isW(cur)&&cur!=='D'&&cur!=='X'))set(pin,s,v);applyMirror(pin,s,v);recheckWishes(st,s);return {ok:true}}
-/* úklid značek požadavků: splněná „Chci směnu“ už není kolize; staré ✕ v plánu, když „Nemůžu“ bylo přepsáno jiným požadavkem;
-   „Musím“ zadané po uzávěrce a nesplněné jde vedení k rozhodnutí */
-function fixWishFlags(){const W=S.wish||{};let n=0;for(const pin in W){if(!P[pin])continue;for(const d in W[pin]){const w=W[pin][d];if(!w)continue;const v=get(+pin,d);
-  if(w.v==='S'&&w.kolize&&v==='S'){w.kolize=false;n++}
-  if(w.v==='S'&&w.kolize&&!w.rejected&&!isW(get(+pin,d))&&get(+pin,d)!=='D'&&d>=S.today&&phase(d.slice(0,7))===1){const st=storeOf(P[pin]),i=dayInfo(st,d);if(i.open&&coverage(st,d).length<i.min&&legalAdd(P[pin],d)){set(+pin,d,'S');w.kolize=false;n++}}
-  if(v==='X'&&w.v!=='X'){set(+pin,d,'');n++}
-  if(w.v==='S'&&isMust(w)&&w.late&&!isW(get(+pin,d))&&!w.kolize&&!w.rejected&&!w.forced&&d>=S.today&&phase(d.slice(0,7))>=2){w.kolize=true;n++}}}return n}
+/* ===== Kontrola dat: plán × požadavky × dovolené × výměny – co nesedí, opraví a zapíše do S.chkLog (vidí vedení) ===== */
+let CHK_N=0;
+function fixWishFlags(){const fx=[];const add=(txt)=>fx.push(txt);const W=S.wish||{},T=S.today;const nm=pin=>P[pin]?full(P[pin]):'#'+pin;
+  const vacOn=(pin,d)=>(S.vac||[]).some(r=>r.pin===+pin&&r.status==='approved'&&r.opts&&r.opts[r.pick]&&d>=r.opts[r.pick].from&&d<=r.opts[r.pick].to);
+  for(const pin in W){if(!P[pin])continue;for(const d in W[pin]){const w=W[pin][d];if(!w||d<T)continue;const v=get(+pin,d),ph=phase(d.slice(0,7));
+    /* 1 splněná „Chci směnu“ není kolize */
+    if(w.v==='S'&&w.kolize&&v==='S'){w.kolize=false;delete w.spor;add(`${nm(pin)} ${fmtD(d)}: „Chci směnu“ je splněná – zrušena značka kolize`)}
+    /* 2 v otevřeném měsíci nesplněná „Chci směnu“, když je na prodejně místo → zařadit */
+    if(w.v==='S'&&w.kolize&&!w.rejected&&!isW(get(+pin,d))&&get(+pin,d)!=='D'&&ph===1){const st=storeOf(P[pin]),i=dayInfo(st,d);if(i.open&&coverage(st,d).length<i.min&&legalAdd(P[pin],d)){set(+pin,d,'S');w.kolize=false;add(`${nm(pin)} ${fmtD(d)}: „Chci směnu“ – na prodejně bylo místo, zařazena`)}}
+    /* 3 staré ✕ v plánu, když „Nemůžu“ bylo přepsáno jiným požadavkem */
+    if(get(+pin,d)==='X'&&w.v!=='X'){set(+pin,d,'');add(`${nm(pin)} ${fmtD(d)}: v plánu zůstalo „Nemůžu“, požadavek je ale „${WISH_L[w.v]}“ – ✕ odstraněno`)}
+    /* 4 „Musím“ po uzávěrce a nesplněné → k rozhodnutí vedení */
+    if(w.v==='S'&&isMust(w)&&w.late&&!isW(get(+pin,d))&&!w.kolize&&!w.rejected&&!w.forced&&ph>=2){w.kolize=true;add(`${nm(pin)} ${fmtD(d)}: „Musím“ po uzávěrce nebylo vidět – předáno vedení`)}
+    /* 5 v otevřeném měsíci vyhověné volno / nemůžu, a přesto má směnu → do kolizí, ať to někdo vidí */
+    if((w.v===''||w.v==='X')&&!w.kolize&&!w.late&&!w.rejected&&!w.forced&&ph===1&&get(+pin,d)==='S'){w.kolize=true;add(`${nm(pin)} ${fmtD(d)}: má „${WISH_L[w.v]}“, ale v plánu směnu – přesunuto do kolizí`)}}}
+  for(const pin in S.plan||{}){const p=P[pin];if(!p)continue;const pl=S.plan[pin];for(const d in pl){if(d<T)continue;const v=pl[d];
+    /* 6 dovolená v plánu bez schválené dovolené ani požadavku */
+    if(v==='D'&&!vacOn(pin,d)&&!((W[pin]||{})[d]&&W[pin][d].v==='D')){set(+pin,d,'');add(`${nm(pin)} ${fmtD(d)}: v plánu „dovolená“ bez schválené dovolené – odstraněno`)}
+    /* 7 směna mimo dobu zaměstnání */
+    else if(isW(v)&&!activeIn(p,d.slice(0,7))){set(+pin,d,'');add(`${nm(pin)} ${fmtD(d)}: směna mimo dobu zaměstnání – odstraněna`)}}}
+  /* 8 záznamy výměn, které už neplatí */
+  const M=S.moved||{};for(const k in M){const [pin,d]=k.split('|');if(d<T)continue;if(!P[pin]||!isW(get(+pin,d))){delete M[k];add(`výměna ${nm(pin)} ${fmtD(d)} už neplatí – záznam smazán`)}}
+  /* 9 brigádnice: záznam bez směny */
+  const L=S.dppLog||{};for(const k in L){const [pin,d]=k.split('|');if(get(+pin,d)!=='S'){delete L[k];add(`brigádnice ${nm(pin)} ${fmtD(d)}: záznam bez směny smazán`)}}
+  /* 10 volno na část dne v den, kdy nepracuje */
+  const PT=S.part||{};for(const pin in PT)for(const d in PT[pin]){if(d>=T&&!isW(get(+pin,d))){delete PT[pin][d];add(`${nm(pin)} ${fmtD(d)}: volno na část dne v den bez směny – smazáno`)}}
+  if(fx.length){S.chkLog=S.chkLog||[];fx.forEach(t=>S.chkLog.unshift({at:nowTs(),t}));S.chkLog.length=Math.min(S.chkLog.length,80)}
+  CHK_N=fx.length;return fx.length}
+function chkHtml(){const l=(S.chkLog||[]).slice(0,15);if(!l.length)return '';
+  return `<section class="card"><details><summary><b>Kontrola dat</b> · aplikace sama opravila ${S.chkLog.length} nesouladů <small class="muted">(poslední ${fmtTs(l[0].at)})</small></summary><small class="muted">Plán se porovnává s požadavky, dovolenými a výměnami. Co nesedí, se opraví hned – tady je přehled, ať víte, co se stalo.</small><ul style="margin:6px 0 0 18px">${l.map(x=>`<li><small>${esc(fmtTs(x.at))} · ${esc(x.t)}</small></li>`).join('')}</ul></details></section>`}
 function recheckWishes(st,s){const i=dayInfo(st,s);
   const ym0=s.slice(0,7);const list=staffOf(st).map(c=>[c,wishOf(c.pin,s)]).filter(([c,w])=>w&&w.kolize).sort((a,b)=>wishPrio(b[1].v,b[1])-wishPrio(a[1].v,a[1])||wishGranted(a[0],ym0,s)-wishGranted(b[0],ym0,s)||a[1].seq-b[1].seq);
   for(const [c,w] of list){if(w.v==='S'){if(get(c.pin,s)==='S')w.kolize=false;continue}if(get(c.pin,s)!=='S'){w.kolize=false;continue}if(coverage(st,s).length-1>=i.exc){set(c.pin,s,w.v);w.kolize=false;note('info',`Kolizní přání ${full(c)} (${WISH_L[w.v]} ${fmtD(s)}) se uvolnilo a je v plánu.`)}}}
