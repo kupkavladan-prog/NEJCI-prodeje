@@ -111,7 +111,7 @@ main{padding:10px max(4vw,16px) 48px;max-width:1400px;margin:auto}
 @media(max-width:600px){.ps{grid-template-columns:repeat(3,minmax(0,1fr))}.ps em{font-size:17px}}
 .okline{margin:14px 0 0;padding:10px 14px;border-radius:12px;background:var(--grbg);color:var(--gr);font-size:15px}
 .it{text-align:left;width:100%;display:block;border-radius:10px;padding:10px 12px;border:0;font-weight:500;line-height:1.35}
-.it .w{font-weight:600;display:block}
+.it .w{font-weight:600;display:block;white-space:pre-line}#iWhat{resize:vertical;min-height:84px;line-height:1.4;field-sizing:content;max-height:40vh}
 .it .m{font-size:13px;opacity:.9;display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:4px}
 .it .m span{white-space:nowrap}.it .m span.wr{white-space:normal}
 .pill{font-size:12px;font-weight:700;padding:1px 7px;border-radius:99px;background:rgba(127,127,127,.18)}
@@ -162,7 +162,7 @@ tr[data-id]{cursor:pointer}
   <form class="box" id="form">
     <h2 id="dTitle">Nahlásit chybějící zboží</h2>
     
-    <label class="f"><span>Co chybí</span><input id="iWhat" required maxlength="200" placeholder="např. 2 komody Halmar + obrazy ke komodám"></label>
+    <label class="f"><span>Co chybí</span><textarea id="iWhat" required maxlength="800" rows="3" placeholder="např. 2 komody Halmar + obrazy ke komodám&#10;každá položka může být na novém řádku"></textarea></label>
     <div class="two">
       <label class="f"><span>Prodejna</span><select id="iStore" required></select></label>
       <label class="f"><span>Priorita</span><select id="iPrio"><option value="n">Normální</option><option value="h">Spěchá</option></select></label>
