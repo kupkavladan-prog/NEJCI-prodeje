@@ -119,7 +119,10 @@ body.nappmode.showproto #proto{display:block;margin-top:6px}
 .kchip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:3px 10px;background:var(--surface);font-size:12.5px;cursor:pointer;font:inherit;color:inherit}
 .kchip i{width:10px;height:10px;border-radius:50%;display:inline-block}
 .kchip[aria-pressed="false"]{opacity:.45}
-@media (max-width:640px){.nd .fr{font-size:8.5px;line-height:11px;gap:0 2px}.nd .sb2{font-size:9px;line-height:12px;padding:0 2px;border-radius:3px}.nd .abs{font-size:8.5px;line-height:11px;gap:0 2px}.nd .ic i{display:none}.nd .sb{font-size:9.5px;padding:1px 2px;letter-spacing:-.3px;text-overflow:clip;text-align:center}.nd{padding:2px}.ncal{gap:2px}.kal .kc{font-size:8.5px;line-height:12px;padding:0 2px;border-radius:3px}.kal .kd{padding:2px;overflow:hidden}.nd{min-height:60px}.tile .v{font-size:15px}}
+.sb .msl{color:#fff;font-weight:700;font-size:.85em;margin-right:5px;opacity:.9}
+@media (max-width:640px){.nd .fr{font-size:8.5px;line-height:11px;gap:0 2px}.nd .sb2{font-size:9px;line-height:12px;padding:0 2px;border-radius:3px}.nd .abs{font-size:8.5px;line-height:11px;gap:0 2px}.nd .ic i{display:none}.nd .sb{font-size:9.5px;padding:1px 2px;letter-spacing:-.3px;text-overflow:clip;text-align:center}
+.sb .msl{display:block;font-size:8.5px;font-weight:700;color:#fff;opacity:.95;line-height:1.15;letter-spacing:0;white-space:normal}
+.sb .msl{display:block;font-size:8.5px;font-weight:700;color:#fff;opacity:.95;line-height:1.15;letter-spacing:0;white-space:normal}.nd{padding:2px}.ncal{gap:2px}.kal .kc{font-size:8.5px;line-height:12px;padding:0 2px;border-radius:3px}.kal .kd{padding:2px;overflow:hidden}.nd{min-height:60px}.tile .v{font-size:15px}}
 /* lišta */
 .bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:6;background:var(--surface);
   box-shadow:0 0 0 100vmax var(--surface);clip-path:inset(0 -100vmax);border-bottom:1px solid var(--line);
@@ -1037,7 +1040,7 @@ const RQ_WHY={V:['Lékař / zuby','Nevolnost','Rodina','Úřady','Jiné'],X:['Ro
 let CUR_WHY='';
 const wkey=v=>v===''?'V':v;
 function dayMarks(p,s){const v=get(p.pin,s),w=wishOf(p.pin,s),lk=((S.lek||{})[p.pin]||{})[s];const out={bar:'',ic:[]};const hs=wStore(p,v);const i=dayInfo(hs,s);
-  if(v==='S'||isW(v))out.bar=`<span class="sb" style="background:${colorOf(p)}">${w&&w.v==='S'?'★ ':''}${v.startsWith('V:')?(ABBR[v.slice(2)]||'')+' ':''}${tm(i.from)}–${tm(i.to)}</span>`;
+  if(v==='S'||isW(v))out.bar=`<span class="sb" style="background:${colorOf(p)}"><small class="msl">Moje směna</small>${w&&w.v==='S'?'★ ':''}${v.startsWith('V:')?(ABBR[v.slice(2)]||'')+' ':''}${tm(i.from)}–${tm(i.to)}</span>`;
   const I=(e,t)=>`${e}<i> ${t}</i>`;
   if(v==='D')out.ic.push(I('🏖','dovolená'));else if(v==='N')out.ic.push(I('🤒','nepřít.'));else if(v==='X'||(w&&w.v==='X'&&!isW(v)))out.ic.push(I('✕','nemůžu'));
   if(w&&w.v===''&&!isW(v)&&v!=='D'&&v!=='N')out.ic.push(I('🌿','volno'));
