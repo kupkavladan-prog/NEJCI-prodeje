@@ -1269,7 +1269,7 @@ function commitReq(pin,t,a,b,o){const p=P[pin],st=storeOf(p),msgs=[];const days=
       else{const n=coverage(hs,s).length-1;msgs.push({lv:n<i.exc?'warn':'info',txt:`${fmtD(s)}: směna ${i.from}–${i.to}, lékař ${o.lf}–${o.lt}${n<=0?' – prodejna bude tu dobu bez obsluhy, vedoucí a vedení to uvidí':n<i.exc?` – na prodejně bude tu dobu ${n} z ${i.exc}, vedoucí to uvidí`:' – kolegyně jsou na prodejně'}.`})}}}
   else{const v=t==='V'?'':t;let ok=0;CUR_WHY=o.why||'';
     for(const s of days){if(!inM(s))continue;const ym=s.slice(0,7);ensureMonth(ym);const i=dayInfo(st,s);if(!i.open||!activeIn(p,ym))continue;rec.days++;
-      if(phase(ym)===1){const r=applyWish(pin,s,v,true);const w=wishOf(pin,s);if(w){w.why=o.why;w.note=o.note;w.rid=rec.id}
+      if(phase(ym)===1){const r=applyWish(pin,s,v,true);if(!isW(get(pin,s))&&S.moved)delete S.moved[pin+'|'+s];const w=wishOf(pin,s);if(w){w.why=o.why;w.note=o.note;w.rid=rec.id}
         if(r.moved){rec.moved++;if(r.swap){rec.swp=(rec.swp||0)+1;msgs.push({lv:'info',txt:`${fmtD(s)}: převezme ${short(P[r.moved])}${r.lead?' (aby byla na prodejně vedoucí)':''}, vy místo toho jdete ${fmtD(r.swap)} (výměna – hodiny vám ani jí nechybí).`})}
           else msgs.push({lv:'info',txt:`${fmtD(s)}: vaši směnu převezme ${short(P[r.moved])} (+${fmtH(i.h)}, má nejméně hodin). Výměna nešla – budete o ${fmtH(i.h)} níž.`})}
         else if(r.took){rec.moved++;if(r.swap)rec.swp=(rec.swp||0)+1;msgs.push({lv:'info',txt:`${fmtD(s)}: prodejna je už plná – směnu vám přenechá ${short(P[r.took])}${r.swap?`, výměnou za vaši směnu ${fmtD(r.swap)} (hodiny vám ani jí nechybí)`:` (budete mít o ${fmtH(i.h)} víc, ona o ${fmtH(i.h)} méně)`}.`})}
@@ -1421,12 +1421,14 @@ function chgMove(c,d,by){const st=storeOf(P[c.R]);if(phase(c.f.slice(0,7))!==1||
   note('info',`${full(P[by])} změnila den výměny: místo ${fmtD(old)} je to ${fmtD(d)} (${full(P[c.A])} má volno, ${full(P[c.B])} jde).`);
   log(`změna dne výměny ${fmtD(old)} → ${fmtD(d)} (${short(P[c.A])} → ${short(P[c.B])})`);return true}
 function chgHtml(c,p){const st=storeOf(P[c.R]),i=dayInfo(st,c.f),me=p.pin,oth=P[me===c.R?c.C:c.R],open=phase(c.f.slice(0,7))===1;
-  const myS=me===c.R?(c.kind==='V'?`máte volno ${fmtD(c.s)}`:`jdete ${fmtD(c.s)}`):(c.kind==='V'?`jdete ${fmtD(c.s)} (za ${esc(short(oth))})`:`${fmtD(c.s)} máte volno, jde ${esc(short(oth))}`);
+  /* den požadavku se mohl mezitím změnit (např. kolegyně, která měla jít, sama zadala Nemůžu) – pak platí už jen výměnný den */
+  const sGone=c.kind==='V'&&get(c.C,c.s)!=='S';
+  const myS=sGone?(me===c.C?`${fmtD(c.s)} nakonec nejdete (den se mezitím změnil)`:`máte volno ${fmtD(c.s)} (jde jiná kolegyně)`):me===c.R?(c.kind==='V'?`máte volno ${fmtD(c.s)}`:`jdete ${fmtD(c.s)}`):(c.kind==='V'?`jdete ${fmtD(c.s)} (za ${esc(short(oth))})`:`${fmtD(c.s)} máte volno, jde ${esc(short(oth))}`);
   const myF=me===c.B?`výměnou jdete <b>${fmtD(c.f)}</b> ${i.from}–${i.to}`:`výměnou máte volno <b>${fmtD(c.f)}</b>`;
   if(c.bumpWhy&&me===c.C){return `<div class="req alert"><div><span class="chip warn">Volno nevyšlo</span> Vaše přání volna <b>${fmtD(c.s)}</b> se nedalo splnit – ${esc(c.bumpWhy)}. Jdete ${fmtD(c.s)} ${dayInfo(st,c.s).from}–${dayInfo(st,c.s).to}${c.kind!=='B'?`, výměnou máte volno <b>${fmtD(c.f)}</b> (hodiny stejné)`:''}. Když se s kolegyní domluvíte jinak, napište vedoucí nebo vedení.</div>
     <div class="row"><button class="btn primary sm" data-act="chgOk" data-id="${c.id}">Beru na vědomí</button>${open&&c.kind!=='B'?`<button class="btn sm" data-act="chgAlt" data-id="${c.id}">Vybrat jiný den volna</button>`:''}</div></div>`}
   const head=c.by&&c.by!==me?`${esc(short(oth))} změnila den výměny${c.prev?` (dřív ${fmtD(c.prev)})`:''}: `:me===c.R?'Váš požadavek: ':`Váš plán se změnil (požadavek ${esc(short(oth))}): `;
-  return `<div class="req inc"><div><span class="chip acc">Výměna</span> ${head}${myS}, ${myF} – hodiny vám zůstávají stejné.</div>
+  return `<div class="req inc"><div><span class="chip acc">Výměna</span> ${head}${myS}, ${myF} ${sGone?' – výměnný den platí dál.':' – hodiny vám zůstávají stejné.'}</div>
     <div class="row"><button class="btn primary sm" data-act="chgOk" data-id="${c.id}">V pořádku</button>${open?`<button class="btn sm" data-act="chgAlt" data-id="${c.id}">Vybrat jiný den</button>`:''}</div></div>`}
 function openChgAlt(c){const st=storeOf(P[c.R]),me=S.pin,alts=chgAlts(c);const i=dayInfo(st,c.f);
   const who=me===c.B?'Vyberte den, kdy půjdete místo':'Vyberte den, kdy budete mít volno místo';
