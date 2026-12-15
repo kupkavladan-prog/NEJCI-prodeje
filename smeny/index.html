@@ -503,10 +503,12 @@ const BOOL_RULES=['vacGross','autoLock','balSick'];
 function realToday(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function migrate(){if(!S.mig80&&S.gen&&SB.opavaku){S.mig80=1;try{for(const [ym] of MONTHS){if(!S.gen[ym]||ym<S.today.slice(0,7))continue;const st=SB.opavaku;if(phase(ym)===1){generate(st,ym);if(fillHome(st))fillHomeStore(st,ym)}}}catch(e){}}
   if(S.lockAt&&!S.mig79){S.mig79=1;S.lockAt['2027-01']='2026-12-16';if((S.phase||{})['2027-01']===3){const L=(S.lock||{})['2027-01']||{};if(Object.values(L).every(x=>/automaticky/.test(x.by||''))){S.phase['2027-01']=1;delete S.lock['2027-01']}}}
-  if(S.autoToday===undefined)S.autoToday=true;if(!S.lockAt){S.lockAt={'2027-01':'2026-12-16'};S.mig79=1}if(!S.bal)S.bal=[];if(!S.balNo)S.balNo={};if(!S.balTrig)S.balTrig={};
+  if(S.autoToday===undefined)S.autoToday=true;if(!S.lockAt){S.lockAt={'2027-01':'2026-12-22'};S.mig79=1}if(!S.bal)S.bal=[];if(!S.balNo)S.balNo={};if(!S.balTrig)S.balTrig={};
   if(S.autoToday){const t=realToday();S.today=t<'2026-12-01'?'2026-12-01':t>'2027-12-31'?'2027-12-31':t}
   /* nová verze s přísnější kontrolou odpočinku a ubíráním lidí navíc: otevřené měsíce jednou přepočítat samy (požadavky zůstávají) */
   /* 14. 1. ČB: po zkouškách s cizími dovolenými zůstaly ve směně obě – původně byl den Bednářové */
+  /* 15. 12.: Vladan posunul zamčení ledna na 22. 12. */
+  if(!S.mig98){S.mig98=1;S.lockAt=S.lockAt||{};if((S.phase||{})['2027-01']!==3)S.lockAt['2027-01']='2026-12-22'}
   try{fixWishFlags()}catch(e){}if(!S.mig95)S.mig95=1;
   if(!S.mig93){S.mig93=1;const d='2027-01-14';if(S.plan&&(S.plan[409]||{})[d]==='S'&&(S.plan[446]||{})[d]==='S'){S.plan[409][d]='';(S.notes=S.notes||[]).unshift({id:nid(),t:S.today,lv:'info',txt:'Oprava po testu: Čt 14. 1. České Budějovice – směnu má Jana Bednářová, Květoslava Gottliebová má volno (jako před zkouškou dovolených).'})}}
   if(!S.mig92){S.mig92=1;(S.vac||[]).filter(r=>r.status==='cancelled'&&r.opts&&r.opts[r.pick]).forEach(r=>{const o=r.opts[r.pick];let hit=false;for(let d=o.from;d<=o.to;d=addDays(d,1))if((S.plan[r.pin]||{})[d]==='D'&&!(S.vac||[]).some(x=>x!==r&&x.pin===r.pin&&x.status==='approved'&&x.opts[x.pick].from<=d&&x.opts[x.pick].to>=d))hit=true;if(hit){r.status='approved';delete r.undo;unVac(r);r.status='cancelled'}})}
