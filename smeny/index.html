@@ -1210,6 +1210,7 @@ function openAddForm(t,s){const p=P[S.pin];s=s||($('pane').dataset.s)||(S.today>
   const pn=$('pane');pn.dataset.t=t;pn.dataset.why='';pn.dataset.s=s;
   pn.innerHTML=`<div class="row between"><h3>${RQ_E[t]} ${RQ_L[t]}</h3><button class="btn sm" data-act="nAdd" data-s="${s}">‹ Zpět</button></div>
     <div class="form"><label>Od<input type="date" id="naFrom" value="${s}" min="${S.today}" max="2027-12-31"></label><label>Do (včetně)<input type="date" id="naTo" value="${s}" min="${S.today}" max="2027-12-31"></label>
+    ${t==='S'?(()=>{const di=dayInfo(storeOf(p),s);return `<label style="grid-column:1/-1;display:flex;flex-direction:row;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="naPart" style="width:22px;height:22px" data-act="naPart"> Jen část dne (pracovat jen od–do)</label><label class="napt" hidden>Pracovat od<input type="time" id="naLf" value="${di.from||'09:00'}" step="900"></label><label class="napt" hidden>Pracovat do<input type="time" id="naLt" value="13:00" step="900"></label><small class="napt muted" hidden style="grid-column:1/-1">Čas musí začínat otevřením prodejny, nebo končit zavřením (přijít později / odejít dřív). Zbytek dne bude volno a hodiny se odečtou.</small>`})():''}
     ${t==='V'?`<label style="grid-column:1/-1;display:flex;flex-direction:row;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="naPart" style="width:22px;height:22px" data-act="naPart"> Jen část dne (odejít dřív / přijít později)</label><label class="napt" hidden>Volno od<input type="time" id="naLf" value="15:00" step="900"></label><label class="napt" hidden>Volno do<input type="time" id="naLt" value="${dayInfo(storeOf(p),s).to||'18:00'}" step="900"></label>`:''}
     ${t==='L'?`<label class="row"><input type="checkbox" id="naFull"> celý den</label><label>Čas od<input type="time" id="naLf" value="09:00" step="900"></label><label>Čas do<input type="time" id="naLt" value="11:00" step="900"></label>`:''}</div>
     ${RQ_WHY[t]?`<div><small class="muted">${t==='S'?'Musíte, nebo byste rád/a? (vyberte)':'Důvod – nepovinné; uvidí ho kolegyně, když chcete volno ve stejný den:'}</small><div class="row">${RQ_WHY[t].map(x=>`<button class="opt" data-act="nWhy" data-v="${esc(x)}" aria-pressed="false">${esc(x)}</button>`).join('')}</div></div>`:''}
@@ -1223,7 +1224,7 @@ function readAdd(){const pn=$('pane');const a=($('naFrom')||{}).value||'';let b=
   /* důvod napsaný jen do poznámky stačí (bere se jako „Jiné“) */
   return {t,a,b,o:{why:pn.dataset.why||((t==='X'||t==='S')&&nt?'Jiné':''),note:nt,lf:($('naLf')||{}).value,lt:($('naLt')||{}).value,full:!!($('naFull')||{}).checked,part:!!($('naPart')||{}).checked}}}
 function checkAdd(x){if(!x.a)return 'Vyberte datum';if(x.a<S.today)return 'Datum je v minulosti';if(!inYear(x.a)||!inYear(x.b))return 'Prototyp plánuje rok 2027';
-  if(rangeDays(x.a,x.b).length>62)return 'Najednou nejvýš 2 měsíce';if((x.t==='L'&&!x.o.full||x.t==='V'&&x.o.part)&&(!x.o.lf||!x.o.lt||x.o.lt<=x.o.lf))return 'Zadejte čas od–do';
+  if(rangeDays(x.a,x.b).length>62)return 'Najednou nejvýš 2 měsíce';if((x.t==='L'&&!x.o.full||(x.t==='V'||x.t==='S')&&x.o.part)&&(!x.o.lf||!x.o.lt||x.o.lt<=x.o.lf))return 'Zadejte čas od–do';
   if(x.t==='S'&&!x.o.why)return 'Vyberte důvod';return ''}
 function previewAdd(){const el=$('naPrev');if(!el)return;const x=readAdd();const er=checkAdd(x);if(er&&er!=='Vyberte důvod'){el.innerHTML=`<small>${esc(er)}</small>`;return}
   const snap=JSON.stringify(S);let res;try{res=commitReq(S.pin,x.t,x.a,x.b,x.o)}catch(e){console.error(e);res={msgs:[{lv:'bad',txt:'Náhled se nepodařil'}]}}finally{S=JSON.parse(snap);SV++}
@@ -1236,6 +1237,19 @@ function commitReq(pin,t,a,b,o){const p=P[pin],st=storeOf(p),msgs=[];const days=
   const inM=s=>MONTHS.some(m=>m[0]===s.slice(0,7));
   if(t==='D'){const r={id:nid(),pin,mode:'fixed',from:a,to:b,unit:'d',len:0,note:o.note||'',created:S.today};placeVacFair(r);r.firstPref=r.opts[0]&&r.opts[0].from;S.vac.unshift(r);rec.vac=r.id;rec.days=days.length;
     msgs.push(r.status==='proposed'?{lv:'ok',txt:`Dovolená ${fmtD(a)}–${fmtD(b)} jde – prodejna zůstane pokrytá. Schválí ji vedení.`}:r.status==='kolize'?{lv:'warn',txt:`Koliduje s dřívější žádostí (${blkNames(r)}). Přednost má, kdo zadal dřív – žádost zůstane v evidenci jako neschválená.`}:{lv:'bad',txt:'V tomto termínu to nejde (pokrytí prodejny nebo firemní akce). Vedení to uvidí a ozve se.'})}
+  else if(t==='S'&&o.part){S.part=S.part||{};S.part[pin]=S.part[pin]||{};rec.lf=o.lf;rec.lt=o.lt;rec.part=1;
+    for(const s of days){if(!inM(s))continue;ensureMonth(s.slice(0,7));
+      /* den bez směny: nejdřív běžná „Chci směnu“ na ten den (stejná pravidla), pak zkrácení */
+      if(!isW(get(pin,s))){const sub=commitReq(pin,'S',s,s,{...o,part:false});const ix=S.rq.indexOf(sub.rec);if(ix>=0)S.rq.splice(ix,1);const w=wishOf(pin,s);if(w)w.rid=rec.id;sub.msgs.forEach(m=>msgs.push(m))}
+      const v=get(pin,s);if(!isW(v))continue;rec.days++;
+      const hs=wStore(p,v),i=dayInfo(hs,s);const ws=o.lf<i.from?i.from:o.lf,we=o.lt>i.to?i.to:o.lt;
+      if(we<=ws){msgs.push({lv:'info',txt:`${fmtD(s)}: čas je mimo otevírací dobu ${i.from}–${i.to}.`});continue}
+      if(ws<=i.from&&we>=i.to){msgs.push({lv:'ok',txt:`${fmtD(s)}: to je celá směna ${i.from}–${i.to} – beze změny.`});continue}
+      let f,tt;if(ws<=i.from){f=we;tt=i.to}else if(we>=i.to){f=i.from;tt=ws}
+      else{msgs.push({lv:'warn',txt:`${fmtD(s)}: čas ${ws}–${we} je uprostřed dne – musí začínat otevřením (${i.from}) nebo končit zavřením (${i.to}).`});continue}
+      S.part[pin][s]={from:f,to:tt,why:`Chci směnu jen ${ws}–${we}`,at:rec.at,rid:rec.id,work:ws+'–'+we};const n=coverage(hs,s).length-1;
+      msgs.push({lv:n<i.exc?'warn':'info',txt:`${fmtD(s)}: směna ${ws}–${we} (volno ${f}–${tt}, o ${fmtH(partH(pin,s))} kratší, hodiny se odečtou)${n<=0?` – prodejna bude ${f}–${tt} bez obsluhy, vedení to uvidí`:n<i.exc?` – na prodejně bude tu dobu ${n} z ${i.exc}, vedení to uvidí`:' – kolegyně jsou na prodejně'}.`})}
+    if(rec.days)note('info',`${full(p)}: chce směnu jen část dne ${fmtD(a)}${b!==a?'–'+fmtD(b):''} ${o.lf}–${o.lt}${o.why?' ('+o.why+')':''}.`)}
   else if(t==='V'&&o.part){S.part=S.part||{};S.part[pin]=S.part[pin]||{};rec.lf=o.lf;rec.lt=o.lt;rec.part=1;
     for(const s of days){if(!inM(s))continue;ensureMonth(s.slice(0,7));const v=get(pin,s);rec.days++;
       if(!isW(v)){msgs.push({lv:'ok',txt:`${fmtD(s)}: máte volno celý den – není co zkracovat.`});continue}
@@ -1286,7 +1300,7 @@ function rqDropDay(pin,s){(S.rq||[]).filter(r=>r.pin===pin&&!r.cancel&&r.t!=='D'
 function cancelRq(rec){rec.cancel=nowTs();const pin=rec.pin;
   if(rec.t==='D'){const r=S.vac.find(x=>x.id===rec.vac);if(r){unVac(r);r.status='cancelled';recheckVac()}}
   else if(rec.t==='L'){const L=(S.lek||{})[pin]||{};for(const s in L)if(L[s].rid===rec.id)delete L[s]}
-  else if(rec.part){const L=(S.part||{})[pin]||{};for(const s in L)if(L[s].rid===rec.id)delete L[s]}
+  else if(rec.part){const L=(S.part||{})[pin]||{};for(const s in L)if(L[s].rid===rec.id)delete L[s];if(rec.t==='S')rangeDays(rec.a,rec.b).forEach(s=>{const w=wishOf(pin,s);if(w&&w.rid===rec.id)cancelWish(pin,s)})}
   else rangeDays(rec.a,rec.b).forEach(s=>{const w=wishOf(pin,s);if(w&&w.rid===rec.id)cancelWish(pin,s)});
   note('info',`${full(P[pin])} zrušila požadavek ${RQ_L[rec.t]} ${fmtD(rec.a)}${rec.b!==rec.a?'–'+fmtD(rec.b):''}.`)}
 /* ukázková data požadavků (jen jednou) */
