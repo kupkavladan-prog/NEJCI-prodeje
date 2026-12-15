@@ -508,6 +508,8 @@ function migrate(){if(!S.mig80&&S.gen&&SB.opavaku){S.mig80=1;try{for(const [ym] 
   /* nová verze s přísnější kontrolou odpočinku a ubíráním lidí navíc: otevřené měsíce jednou přepočítat samy (požadavky zůstávají) */
   /* 14. 1. ČB: po zkouškách s cizími dovolenými zůstaly ve směně obě – původně byl den Bednářové */
   /* 15. 12.: Vladan posunul zamčení ledna na 22. 12. */
+  /* 15. 12.: leden zamkl předčasně tester se simulovaným datem – odemknout, zamčení 22. 12. */
+  if(!S.mig99){S.mig99=1;S.lockAt=S.lockAt||{};if(realToday()<'2026-12-22'){const L=(S.lock||{})['2027-01']||{};if((S.phase||{})['2027-01']===3&&Object.values(L).every(x=>/automaticky/.test(x.by||''))){S.phase['2027-01']=1;delete S.lock['2027-01']}if((S.phase||{})['2027-01']!==3)S.lockAt['2027-01']='2026-12-22'}}
   if(!S.mig98){S.mig98=1;S.lockAt=S.lockAt||{};if((S.phase||{})['2027-01']!==3)S.lockAt['2027-01']='2026-12-22'}
   try{fixWishFlags()}catch(e){}if(!S.mig95)S.mig95=1;
   if(!S.mig93){S.mig93=1;const d='2027-01-14';if(S.plan&&(S.plan[409]||{})[d]==='S'&&(S.plan[446]||{})[d]==='S'){S.plan[409][d]='';(S.notes=S.notes||[]).unshift({id:nid(),t:S.today,lv:'info',txt:'Oprava po testu: Čt 14. 1. České Budějovice – směnu má Jana Bednářová, Květoslava Gottliebová má volno (jako před zkouškou dovolených).'})}}
@@ -2248,7 +2250,8 @@ const prevDay=(ym,d)=>{const [y,m]=parts(ym);return m===1?`${y-1}-12-${pad(d)}`:
 const lockDate=ym=>(S.lockAt&&S.lockAt[ym])||addDays(prevDay(ym,+RU('wishDay')||20),1);
 const wishDeadline=ym=>addDays(lockDate(ym),-1);
 /* v den uzávěrky: doplnit prázdná místa podle spravedlivého podílu a zamknout (bez ručního přepnutí fáze) */
-function autoLock(){if(!+RU('autoLock'))return;for(const [ym] of MONTHS){if(phase(ym)!==1)continue;const ld=lockDate(ym);if(S.today<ld)continue;ensureMonth(ym);
+function autoLock(){if(!+RU('autoLock'))return;const td=realToday();/* zamyká jen podle skutečného data – simulované „Dnes“ v testovacím panelu nesmí zamknout sdílený plán */
+  for(const [ym] of MONTHS){if(phase(ym)!==1)continue;const ld=lockDate(ym);if(td<ld)continue;ensureMonth(ym);
   (S.spor||[]).filter(sp=>sp.s.startsWith(ym)&&sporLive(sp)).forEach(sp=>{const rc=sporRec(sp);if(rc)sporYield(sp,rc.pin,'app')});
   const k=autoFillMonth(ym);S.phase[ym]=3;S.lock[ym]=S.lock[ym]||{};STORES.forEach(st=>{if(!S.lock[ym][st.id]){const bad=storeIssues(st,ym).some(x=>x.lv==='bad');S.lock[ym][st.id]={by:'aplikace (automaticky)',reason:bad?'zamčeno automaticky i s nevyřešenými dny':''}}});
   note('info',`${monthLabel(ym)}: uzávěrka ${fmtD(ld)} – plán automaticky doplněn (${k} směn podle spravedlivého podílu) a zamčen. Změny už jen přes nemoc / záskok / výměnu.`);
