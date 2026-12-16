@@ -435,7 +435,7 @@ const HOL_DEF=JSON.parse(JSON.stringify(HOL));
 /* svátky se dají upravit v Nastavení → Pravidla (např. nový svátek nebo změna zákona o prodeji ve svátek) */
 function buildHol(){let e={};try{e=(S&&S.holEdit)||{}}catch(x){}Object.keys(HOL).forEach(k=>delete HOL[k]);Object.assign(HOL,JSON.parse(JSON.stringify(HOL_DEF)));
   for(const [d,v] of Object.entries(e)){if(v===null)delete HOL[d];else HOL[d]=v}}
-function applyRules(){M1='2027-'+RU('vacHalfBy','2027-01-01');M2='2027-'+RU('vacRestBy','2027-01-01');buildPeriods();buildHol();SV++}
+function applyRules(){applyStores();M1='2027-'+RU('vacHalfBy','2027-01-01');M2='2027-'+RU('vacRestBy','2027-01-01');buildPeriods();buildHol();SV++}
 const MONTHS=[['2027-01','Leden 2027'],['2027-02','Únor 2027'],['2027-03','Březen 2027'],['2027-04','Duben 2027'],['2027-05','Květen 2027'],['2027-06','Červen 2027'],
  ['2027-07','Červenec 2027'],['2027-08','Srpen 2027'],['2027-09','Září 2027'],['2027-10','Říjen 2027'],['2027-11','Listopad 2027'],['2027-12','Prosinec 2027']];
 const MNAME=['ledna','února','března','dubna','května','června','července','srpna','září','října','listopadu','prosince'];
@@ -536,6 +536,15 @@ const KM_T={'olhana|timpo':5,'prerov|timpo':24,'olhana|prerov':27,'hranice|prero
  'opava|prerov':95,'opava|timpo':93,'olhana|opava':97,'bruntal|timpo':80,'bruntal|olhana':84,'bruntal|prerov':100,'bruntal|hranice':85,'blansko|brno':24,'blansko|olhana':72,'blansko|timpo':70,'brno|olhana':78,'brno|timpo':80,'brno|prerov':88,'blansko|prerov':85,
  'hk|mb':95,'butovice|hk':125,'hk|modo':110,'butovice|mb':78,'mb|modo':72,'butovice|modo':17,'butovice|plzen':88,'modo|plzen':108,'cb|plzen':135,'butovice|cb':150,'cb|modo':145,'blansko|opava':165,'brno|opava':175};
 const kmKey=(a,b)=>[a,b].sort().join('|');
+/* Prodejny upravené v aplikaci (Nastavení): otevírací doba S.cfg[id].hours, zavřeno od S.cfg[id].closedFrom, nové prodejny S.storesAdd */
+const STORES_DEF=JSON.parse(JSON.stringify(STORES));
+function applyStores(){let cfg={},add=[];try{cfg=(S&&S.cfg)||{};add=(S&&S.storesAdd)||[]}catch(e){}
+  for(let i=STORES.length-1;i>=0;i--){const id=STORES[i].id;if(!STORES_DEF.some(d=>d.id===id)&&!add.some(a=>a.id===id)){delete SB[id];STORES.splice(i,1)}}
+  add.forEach(a=>{let st=SB[a.id];if(!st){st={};STORES.push(st);SB[a.id]=st}Object.keys(st).forEach(k=>delete st[k]);Object.assign(st,JSON.parse(JSON.stringify(a)));if(a.abbr)ABBR[a.id]=a.abbr;if(a.addr)ADDR[a.id]=a.addr});
+  STORES.forEach(st=>{const d=STORES_DEF.find(x=>x.id===st.id);if(d){['wd','sa','su'].forEach(k=>st[k]=d[k]?[...d[k]]:null);if(d.closedFrom)st.closedFrom=d.closedFrom;else delete st.closedFrom}
+    const c=cfg[st.id]||{};if(c.hours)['wd','sa','su'].forEach(k=>{if(k in c.hours)st[k]=c.hours[k]?[...c.hours[k]]:null});
+    if(c.closedFrom!==undefined){if(c.closedFrom)st.closedFrom=c.closedFrom;else delete st.closedFrom}})}
+const hrsTxt=h=>h?`${tm(h[0])}–${tm(h[1])}`:'zavřeno';
 const LOC=id=>(SB[id]&&SB[id].loc)||id;
 const km=(a0,b0)=>{const a=LOC(a0),b=LOC(b0);return a===b?0:(S&&S.km&&S.km[kmKey(a,b)])??KM_T[kmKey(a,b)]??250};
 const nearOf=st=>(S&&S.cfg&&S.cfg[st.id]&&S.cfg[st.id].near)||NEAR[st.id]||[];
@@ -559,6 +568,7 @@ function dayInfo(st,s){
   const typ=typOf(s);const hol=HOL[s];let base=st[typ];let open=!!base;let note='';
   if(hol&&hol[1]===false){open=false;note=hol[0]+' – zavřeno'}
   if(st.closedFrom&&s>=st.closedFrom){open=false;note='Prodejna zavřena'}
+  if(st.openFrom&&s<st.openFrom){open=false;note='Prodejna ještě není otevřená'}
   const cd=S.closedDays&&S.closedDays[st.id+'|'+s];if(cd){open=false;note='Zavřeno: '+cd}
   if(!open)return {open:false,typ,hol,note:note||'Zavřeno',min:0,h:0,akce:[]};
   if(hol&&hol[1]==='half')base=[base[0],'12:00'];
@@ -1632,7 +1642,7 @@ function renderNetwork(){
     const stat=b?`<span class="chip bad">${b} k vyřešení</span>`:w?`<span class="chip warn">${w} ke kontrole</span>`:'<span class="chip ok">v pořádku</span>';
     return `<tr class="click" data-act="openStore" data-v="${st.id}"><td><b>${esc(st.name)}</b><br><small>${esc(st.fmt)}</small></td><td class="r num">${staffOf(st).length}</td>
       <td class="r num">${fmtH(c.need)}</td><td class="r num">${fmtH(c.fond)}</td><td class="r num" style="color:${c.res<0?'var(--bad)':'inherit'}">${sgnH(c.res)}</td>
-      <td>${st.closedFrom&&ym>=st.closedFrom.slice(0,7)?'<span class="chip">zavřeno od 1. 4. 2027</span>':stat}</td><td>${lk?'<span class="chip acc">zamčeno</span>':'<span class="chip">otevřeno</span>'}</td></tr>`}).join('');
+      <td>${st.closedFrom&&ym>=st.closedFrom.slice(0,7)?`<span class="chip">zavřeno od ${fmtD(st.closedFrom)}</span>`:st.openFrom&&ym<st.openFrom.slice(0,7)?`<span class="chip">otevírá ${fmtD(st.openFrom)}</span>`:stat}</td><td>${lk?'<span class="chip acc">zamčeno</span>':'<span class="chip">otevřeno</span>'}</td></tr>`}).join('');
   const pend=S.req.filter(r=>r.status==='accepted'||r.status==='nobody').length;
   const hols=monthDays(ym).filter(s=>HOL[s]);
   let od=0,okd=0;STORES.forEach(st=>monthDays(ym).forEach(s=>{const i=dayInfo(st,s);if(!i.open)return;od++;if(coverage(st,s).length>=i.exc)okd++}));
@@ -1918,7 +1928,7 @@ function afterAkce(a,verb){const kon=akceConflicts(a);if(!a.tent)replanMonths(a.
 /* --- Vedení: nastavení prodejen --- */
 function renderCfg(){const num=(id,k,t,v)=>`<input type="number" min="0" max="6" value="${v}" data-cfg="${id}|${k}|${t}" style="width:52px" aria-label="${k} ${t}">`;
   const rows=STORES.map(st=>{const c=cfgOf(st);const t=x=>st[x]?`${num(st.id,'need',x,c.need[x]??0)} / ${num(st.id,'ideal',x,c.ideal[x]??0)}`:'<small class="muted">zavřeno</small>';
-    return `<tr><td><b>${esc(st.name)}</b><br><small>${esc(st.fmt)} · ${st.wd.join('–')}${st.closedFrom?' · zavřeno od 1. 4. 2027':''}</small></td><td>${t('wd')}</td><td>${t('sa')}</td><td>${t('su')}</td>
+    return `<tr><td><b>${esc(st.name)}</b><br><small>${esc(st.fmt)} · Po–Pá ${hrsTxt(st.wd)}${st.closedFrom?' · zavřeno od '+fmtD(st.closedFrom):''}${st.openFrom?' · otevírá '+fmtD(st.openFrom):''}</small></td><td>${t('wd')}</td><td>${t('sa')}</td><td>${t('su')}</td>
       <td><label class="row"><input type="checkbox" data-cfg="${st.id}|auto|x" ${c.auto?'checked':''}> automaticky</label></td>
       <td style="white-space:normal;min-width:220px">${STORES.filter(x=>x.id!==st.id).map(x=>`<button class="nchip" data-act="nearT" data-st="${st.id}" data-n="${x.id}" aria-pressed="${nearOf(st).includes(x.id)}">${esc(x.name.replace('Olomouc ','Ol. ').replace('České Budějovice','Č. Budějovice').replace('Mladá Boleslav','Ml. Boleslav').replace('Hradec Králové','Hradec Kr.'))}</button>`).join('')}</td>
       <td><label class="row"><input type="checkbox" data-cfg="${st.id}|fill|x" ${fillHome(st)?'checked':''}> ano</label></td>
@@ -1929,7 +1939,25 @@ function renderCfg(){const num=(id,k,t,v)=>`<input type="number" min="0" max="6"
       <button class="btn primary" data-act="cfgApply">Uložit a přeplánovat nezamčené měsíce</button></div>
     <div class="note"><span><b>Nutně</b> = pod tento počet prodejna nesmí klesnout; jen kvůli tomu aplikace navrhne výpomoc odjinud.</span><span><b>Ideálně</b> = kolik lidí chceme; doplňuje se jen vlastními lidmi z prodejny.</span><span><b>Okolí</b> = odkud se smí vypomáhat.</span><span><b>Akutní dosah</b> = do kolika km lze oslovit záskok v mimořádné situaci (prázdné = obecné pravidlo ${RU('acuteKm')} km). Budějovice 160 a Hradec 130 km, aby šlo oslovit Plzeň a Prahu. Výjezd z Opavy při nepřítomnosti na 3+ dny platí vždy.</span></div>
     <div class="tblw"><table><thead><tr><th>Prodejna</th><th>Po–Pá nutně / ideálně</th><th>So</th><th>Ne</th><th>Výpomoc odjinud</th><th>Okolí (odkud vypomáhat)</th><th>Doplňovat do fondu</th><th>Rytmus DESIGN</th><th>Akutní dosah</th><th>Plánování</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <small>Zelené = prodejny, odkud smí přijít výpomoc. Klikem zapneš/vypneš.</small></section>${renderStaffCfg()}${renderStartCfg()}${renderKmCfg()}`}
+    <small>Zelené = prodejny, odkud smí přijít výpomoc. Klikem zapneš/vypneš.</small></section>${renderHoursCfg()}${renderNewStore()}${renderStaffCfg()}${renderStartCfg()}${renderKmCfg()}`}
+function renderHoursCfg(){const tin=(id,t,f,v)=>`<input type="time" step="900" value="${v}" data-hrs="${id}|${t}|${f}" style="width:92px" aria-label="${t} ${f}">`;
+  const cell=(st,t)=>{const h=st[t];return `<td style="white-space:nowrap">${h?`${tin(st.id,t,'from',h[0])} – ${tin(st.id,t,'to',h[1])}<br>`:''}<label class="row" style="gap:4px"><input type="checkbox" data-hrs="${st.id}|${t}|closed" ${h?'':'checked'}> <small>zavřeno</small></label></td>`};
+  return `<section class="card"><h2>Otevírací doba</h2><small>Podle otevírací doby se počítá délka směn, hodiny, fond, dovolená i odpočinky. Změna platí pro nezamčené měsíce po přeplánování (tlačítko nahoře); zamčené měsíce zůstávají. Když prodejnu otevřete v den, kdy byla zavřená, nastavte výše i počet lidí (nutně / ideálně).</small>
+    <div class="tblw" style="margin-top:8px"><table><thead><tr><th>Prodejna</th><th>Po–Pá</th><th>So</th><th>Ne</th><th>Zavřeno od</th></tr></thead><tbody>${STORES.map(st=>`<tr><td><b>${esc(st.name)}</b>${st.openFrom?`<br><small class="muted">otevírá ${fmtD(st.openFrom)}</small>`:''}</td>${cell(st,'wd')}${cell(st,'sa')}${cell(st,'su')}<td><input type="date" value="${st.closedFrom||''}" data-hrs="${st.id}|x|closedFrom" aria-label="Zavřeno od"></td></tr>`).join('')}</tbody></table></div>
+    <small>Svátky (zavřeno / do 12:00) se nastavují v Pravidlech.</small></section>`}
+function renderNewStore(){const added=(S.storesAdd||[]);
+  const t=(k,a,b)=>`<label>${k==='wd'?'Po–Pá':k==='sa'?'So':'Ne'}<span class="row" style="gap:4px"><input type="time" step="900" id="ns_${k}f" value="${a}" style="width:92px"> – <input type="time" step="900" id="ns_${k}t" value="${b}" style="width:92px"></span><span class="row" style="gap:4px"><input type="checkbox" id="ns_${k}x" ${k==='su'?'checked':''}> <small>zavřeno</small></span></label>`;
+  return `<section class="card"><h2>Nová prodejna</h2><small>Po přidání prodejny přidejte lidi v části Lidé (nástup na prodejnu), nastavte okolí pro výpomoc a vzdálenosti. Prodejna se plánuje od zadaného data otevření.</small>
+    <div class="form" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-top:8px">
+      <label>Název<input id="ns_name" placeholder="např. Ostrava"></label>
+      <label>Formát<select id="ns_fmt"><option>DESIGN</option><option>Nábytek</option><option>Nábytek + kuchyně</option><option>Kuchyně</option></select></label>
+      <label>Adresa<input id="ns_addr" placeholder="ulice, město"></label>
+      <label>Ve stejné budově jako<select id="ns_loc"><option value="">– samostatná –</option>${STORES.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></label>
+      <label>Otevírá od<input type="date" id="ns_open" value="${S.today<'2027-01-01'?'2027-01-01':S.today}"></label>
+      ${t('wd','09:00','18:00')}${t('sa','09:00','12:00')}${t('su','09:00','18:00')}
+      <label>Lidí na směně (nutně / ideálně)<span class="row" style="gap:4px"><input type="number" id="ns_need" min="1" max="6" value="1" style="width:60px"> / <input type="number" id="ns_ideal" min="1" max="6" value="1" style="width:60px"></span></label>
+    </div><div class="row" style="margin-top:8px"><button class="btn primary" data-act="storeAdd">Přidat prodejnu</button></div>
+    ${added.length?`<div class="tblw" style="margin-top:10px"><table><thead><tr><th>Přidané prodejny</th><th>Formát</th><th>Otevírá</th><th>Lidé</th><th></th></tr></thead><tbody>${added.map(a=>{const n=PEOPLE.filter(p=>p.store===a.id).length;return `<tr><td><b>${esc(a.name)}</b><br><small class="muted">${esc(a.addr||'')}</small></td><td>${esc(a.fmt)}</td><td>${a.openFrom?fmtD(a.openFrom):'–'}</td><td>${n}</td><td>${n?'<small class="muted">nejdřív přeřaďte lidi</small>':`<button class="btn sm" data-act="storeDel" data-st="${a.id}">Odebrat</button>`}</td></tr>`}).join('')}</tbody></table></div>`:''}</section>`}
 function renderKmCfg(){const pairs=[...new Set([...Object.keys(KM_T),...STORES.flatMap(st=>nearOf(st).map(n=>kmKey(st.id,n)))])].sort((x,y)=>km(...x.split('|'))-km(...y.split('|')));
   return `<section class="card"><h2>Adresy a vzdálenosti</h2><small>Podle vzdálenosti aplikace vybírá nejlevnější výpomoc a počítá cestovné. Hodnota = km po silnici jednou cestou, mezi adresami prodejen. Když víš přesnější číslo (např. z kilometrovníku), přepiš ho.</small>
     <div class="tblw" style="margin-top:8px"><table><thead><tr><th>Prodejna</th><th>Adresa</th></tr></thead><tbody>${STORES.map(st=>`<tr><td><b>${esc(st.name)}</b></td><td>${esc(ADDR[st.id]||'')}</td></tr>`).join('')}</tbody></table></div>
@@ -2559,6 +2587,17 @@ document.addEventListener('click',e=>{
   if(a==='stEnd'){const p=P[+$('enP').value],m=$('enM').value;if(!p)return;const t=stOf();
     if(t.add.some(x=>x.pin===p.pin))t.add.find(x=>x.pin===p.pin).until=m;else t.mod[p.pin]={...(t.mod[p.pin]||{}),until:m};
     const nx=MONTHS.find(([v])=>v>m);if(nx)dropPlanFrom(p.pin,nx[0]);buildPeople();replanAll();log(`ukončil ${full(p)} k ${mLabel(m)}`);S.sim=null;render();toast(`${full(p)}: v plánu naposledy ${mLabel(m)}`);return}
+  if(a==='storeAdd'){const v=id=>($(id)||{}).value||'';const name=v('ns_name').trim();if(!name){toast('Zadejte název prodejny');return}
+    const base=name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'').slice(0,12)||'prodejna';let id=base,k=2;while(SB[id])id=base+(k++);
+    const hrs={};for(const t of ['wd','sa','su']){const x=$('ns_'+t+'x').checked,f=v('ns_'+t+'f'),to=v('ns_'+t+'t');if(!x&&!(f&&to&&to>f)){toast('Zkontrolujte otevírací dobu ('+(t==='wd'?'Po–Pá':t==='sa'?'So':'Ne')+')');return}hrs[t]=x?null:[f,to]}
+    if(!hrs.wd&&!hrs.sa&&!hrs.su){toast('Prodejna musí mít otevřeno aspoň jeden den');return}
+    const need=Math.max(1,+v('ns_need')||1),ideal=Math.max(need,+v('ns_ideal')||need);const mn={wd:hrs.wd?ideal:0,sa:hrs.sa?ideal:0,su:hrs.su?ideal:0},nd={wd:hrs.wd?need:0,sa:hrs.sa?need:0,su:hrs.su?need:0};
+    const abbr=name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z]/g,'').slice(0,2).toUpperCase();
+    const st={id,name,fmt:v('ns_fmt'),addr:v('ns_addr').trim(),abbr,...hrs,min:mn,openFrom:v('ns_open')||null};if(v('ns_loc'))st.loc=LOC(v('ns_loc'));
+    S.storesAdd=S.storesAdd||[];S.storesAdd.push(st);S.cfg=S.cfg||{};S.cfg[id]={...(S.cfg[id]||{}),need:nd,ideal:{...mn}};applyStores();SV++;
+    log(`přidal prodejnu ${name}`);save();render();toast(`Prodejna ${name} přidána – přidejte lidi v části Lidé`);return}
+  if(a==='storeDel'){const id=b.dataset.st;const st=SB[id];if(!st||PEOPLE.some(p=>p.store===id)){toast('Prodejna má lidi – nejdřív je přeřaďte');return}
+    S.storesAdd=(S.storesAdd||[]).filter(x=>x.id!==id);if(S.cfg)delete S.cfg[id];applyStores();SV++;log(`odebral prodejnu ${st.name}`);save();render();toast('Prodejna odebrána');return}
   if(a==='cfgApply'){replanAll();log('změnil nastavení prodejen a přeplánoval nezamčené měsíce');S.sim=null;render();toast('Uloženo, nezamčené měsíce přeplánovány');return}
   if(a==='rhy'){const st=SB[S.store];S.rhythm=S.rhythm||{};if(rhyId(st)===b.dataset.v)return;S.rhythm[st.id]=b.dataset.v;let k=0;
     for(const [ym] of MONTHS){if(ym<S.ym||phase(ym)>=3||!(S.gen&&S.gen[ym]))continue;PEOPLE.filter(p=>!isDpp(p)).forEach(p=>monthDays(ym).forEach(s=>{const v=get(p.pin,s);if((p.store===st.id&&isW(v))||v==='V:'+st.id)set(p.pin,s,'')}));generate(st,ym);fillNetwork(ym);k++}
@@ -2730,6 +2769,12 @@ document.addEventListener('change',e=>{if(e.target.matches('[data-lockat]')){con
   if(e.target.id==='uiOld'){S.ui=e.target.checked?'old':'new';render();return}
   const ld=e.target.closest('[data-lead]');if(ld){const t=stOf(),pin=+ld.dataset.lead;const ad=t.add.find(x=>x.pin===pin);if(ad)ad.lead=ld.checked;else t.mod[pin]={...(t.mod[pin]||{}),lead:ld.checked};buildPeople();save();toast('Uloženo – přeplánuj tlačítkem nahoře');return}
   const u=e.target.closest('[data-uv]');if(u){const t=stOf(),pin=+u.dataset.uv,v=Math.min(40,Math.max(8,+u.value||40));const ad=t.add.find(x=>x.pin===pin);if(ad)ad.uv=v;else t.mod[pin]={...(t.mod[pin]||{}),uv:v};buildPeople();save();toast('Úvazek uložen – přeplánuj tlačítkem nahoře');return}
+  const hr=e.target.closest('[data-hrs]');if(hr){const [id,t,f]=hr.dataset.hrs.split('|');S.cfg=S.cfg||{};const c=S.cfg[id]=S.cfg[id]||{};const st=SB[id];if(!st)return;
+    if(f==='closedFrom'){c.closedFrom=hr.value||null}
+    else{c.hours=c.hours||{};let cur=st[t]?[...st[t]]:null;const def=(STORES_DEF.find(d=>d.id===id)||{})[t]||(t==='sa'?['09:00','12:00']:['09:00','18:00']);
+      if(f==='closed')cur=hr.checked?null:(cur||[...def]);else{cur=cur||[...def];if(f==='from')cur[0]=hr.value;else cur[1]=hr.value;if(!cur[0]||!cur[1]||cur[1]<=cur[0]){toast('Konec musí být po začátku');render();return}}
+      c.hours[t]=cur;if(cur){const cf=cfgOf(st);if(!(cf.ideal[t]>0)){c.ideal={...cf.ideal,[t]:1};c.need={...cf.need,[t]:1}}}}
+    applyStores();SV++;log(`změnil otevírací dobu ${st.name}`);save();render();toast('Uloženo – přeplánuj tlačítkem nahoře');return}
   const el=e.target.closest('[data-cfg]');if(!el)return;const [id,k,t]=el.dataset.cfg.split('|');S.cfg=S.cfg||{};const c=S.cfg[id]=S.cfg[id]||{};const st=SB[id];
   if(k==='need'||k==='ideal'){const cur=cfgOf(st);c.need=c.need||{...cur.need};c.ideal=c.ideal||{...cur.ideal};c[k][t]=Math.max(0,+el.value||0);if(c.need[t]>c.ideal[t]){if(k==='need')c.ideal[t]=c.need[t];else c.need[t]=c.ideal[t]}}
   else if(k==='mode'){c.mode=el.value;if(el.value==='lead'&&!leadsOf(SB[id],S.ym).length)toast('Pozor: prodejna nemá vedoucí – označte ji v Nastavení → Lidé')}
