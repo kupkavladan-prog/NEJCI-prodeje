@@ -1,0 +1,46 @@
+"""Regresní sada scénářů NEJČI Směny: po každém kroku musí být data konzistentní (kontrola dat nenajde nic) a žádná JS chyba."""
+import datetime,sys,json
+from playwright.sync_api import sync_playwright
+FILE='file:///home/claude/smeny/index.html'
+DRY="""(()=>{const bak=JSON.stringify(S);const sv=S.chkLog;const n=fixWishFlags();const l=n?(S.chkLog||[]).slice(0,n).map(x=>x.t):[];S=JSON.parse(bak);buildPeople();applyRules();return l})()"""
+res=[];fails=0
+def run(name,steps,clock=(2026,12,11,17)):
+    global fails
+    with sync_playwright() as pw:
+        b=pw.chromium.launch();pg=b.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
+        pg.clock.install(time=datetime.datetime(*clock));pg.goto(FILE);pg.wait_for_timeout(1200)
+        bad=[]
+        for i,(lbl,js) in enumerate(steps):
+            try:out=pg.evaluate(js)
+            except Exception as e:bad.append(f'{lbl}: EXC {str(e)[:150]}');break
+            if isinstance(out,str) and out.startswith('FAIL'):bad.append(f'{lbl}: {out}')
+            inc=pg.evaluate(DRY)
+            if inc:bad.append(f'{lbl}: nekonzistence {inc[:3]}')
+        if errs:bad.append('JS: '+'; '.join(errs[:2]))
+        b.close()
+    ok=not bad;fails+=0 if ok else 1;print(('OK  ' if ok else 'FAIL'),name,'' if ok else '\n     '+'\n     '.join(bad));sys.stdout.flush()
+# pomocné JS
+def day(pin,cond="get(%d,d)==='S'",after='2027-01-05'):return f"monthDays('2027-01').find(d=>d>'{after}'&&dayInfo(storeOf(P[{pin}]),d).open&&{cond%pin})"
+def req(pin,t,why='',var='D'):return f"(()=>{{const d={day(pin) if t!='S' else day(pin,'get(%d,d)===\"\"')};window.{var}=d;commitReq({pin},'{t}',d,d,{{why:'{why}'}});return d}})()"
+def cancel_last(pin):return f"(()=>{{const r=S.rq.find(r=>r.pin==={pin}&&!r.cancel);if(!r)return 'FAIL no rq';cancelRq(r);return 'ok'}})()"
+NORM="(()=>{const o=[];for(const p in S.plan)for(const d in S.plan[p])if(S.plan[p][d]&&d>='2027-01-01'&&d<'2027-02-01')o.push(p+'|'+d+'|'+S.plan[p][d]);return o.sort()})()"
+SNAP="window.SNAP="+NORM
+SAME="(()=>{const a=window.SNAP,b="+NORM+";const x=a.filter(v=>!b.includes(v)),y=b.filter(v=>!a.includes(v));return x.length||y.length?'FAIL plán jiný: chybí '+x.slice(0,4)+' navíc '+y.slice(0,4):'ok'})()"
+# Opava 95 Heiserová, 286 Škaroupková; ČB 446 Bednářová, 409 Gottliebová; Blansko 380 Sychra
+for pin,store in [(95,'Opava'),(446,'ČB'),(380,'Blansko')]:
+    run(f'{store}: Chci volno → zrušit vrátí plán',[('snap',SNAP),('V',req(pin,'V','Rodina')),('cancel',cancel_last(pin)),('same',SAME)])
+    run(f'{store}: Nemůžu → zrušit vrátí plán',[('snap',SNAP),('X',req(pin,'X')),('cancel',cancel_last(pin)),('same',SAME)])
+    run(f'{store}: Chci směnu Rád → zrušit',[('snap',SNAP),('S',req(pin,'S','Rád/a bych')),('cancel',cancel_last(pin)),('same',SAME)])
+    run(f'{store}: Chci směnu Musím → zrušit',[('snap',SNAP),('S',req(pin,'S','Musím (nutné)')),('cancel',cancel_last(pin)),('same',SAME)])
+run('Opava: Nemůžu přepsat na Chci směnu (stejný den)',[('X',req(95,'X')),('S',"(()=>{commitReq(95,'S',window.D,window.D,{why:'Rád/a bych'});return get(95,window.D)==='X'?'FAIL zůstalo X':'ok'})()")])
+run('Opava: dva lidé volno stejný den → spor, vycouvání',[('V1',req(286,'V','Rodina','D')),('V2',"(()=>{const d=window.D;const o=staffOf(SB.opava).find(c=>c.pin!==286&&get(c.pin,d)==='S'&&!c.lead);if(!o)return 'ok';commitReq(o.pin,'V',d,d,{why:'Jiné'});const sp=(S.spor||[]).find(x=>x.s===d&&x.status!=='done');if(sp)sporYield(sp,o.pin,'ved');return 'ok'})()")])
+run('ČB: dovolená schválit → zrušit vrátí plán',[('snap',SNAP),('vac',"(()=>{const d="+day(409)+";const r={id:nid(),pin:409,mode:'fixed',from:d,to:d,unit:'d',len:0,note:'',created:S.today,status:'new'};S.vac.push(r);placeVac(r);return approveVac(r,true)?'ok':'FAIL neschváleno'})()"),('cancel',"(()=>{const r=S.vac[S.vac.length-1];unVac(r);r.status='cancelled';recheckVac();return 'ok'})()"),('same',SAME)])
+run('Přerov: volno na část dne → zrušit',[('P',"(()=>{const d="+day(410)+";commitReq(410,'V',d,d,{part:1,lf:'15:00',lt:'19:00'});return (S.part[410]||{})[d]?'ok':'FAIL part'})()"),('cancel',cancel_last(410)),('chk',"Object.keys((S.part||{})[410]||{}).length?'FAIL part zůstal':'ok'")])
+run('Štětec: 3 dny volno a zpět',[('snap',SNAP),('paint',"(()=>{S.pin=95;S.role='prodavac';S.paint='V';const ds=monthDays('2027-01').filter(d=>d>'2027-01-10'&&get(95,d)==='S').slice(0,3);window.DS=ds;ds.forEach(paintDay);return 'ok'})()"),('unpaint',"(()=>{window.DS.forEach(paintDay);return 'ok'})()"),('same',SAME)])
+run('ČB: brigádnice Maxová za mě a zpět',[('snap',SNAP),('in',"(()=>{const d="+day(446)+";window.D=d;dppIn(P[446],P[990],d);return get(990,d)==='S'?'ok':'FAIL'})()"),('replan','replanKeep()'),('kept',"get(990,window.D)==='S'?'ok':'FAIL brigádnice zmizela po přepočtu'"),('out',"dppOut(P[446],P[990],window.D)"),('same',"[446,409,990].every(p=>get(p,window.D)===(window.SNAP.find(x=>x.startsWith(p+'|'+window.D+'|'))||'||').split('|')[2])?'ok':'FAIL ČB den se nevrátil'")])
+run('Přepočet plánu nic nerozbije',[('V',req(95,'V','Rodina')),('X',req(286,'X')),('replan','replanKeep()'),('replan2','replanKeep()')])
+run('Zamčený měsíc: nemoc → záskok, Musím po uzávěrce',[('lock',"(()=>{autoLock();return phase('2027-01')===3?'ok':'FAIL nezamčeno '+phase('2027-01')})()"),
+    ('nemoc',"(()=>{const d="+day(446,after='2027-01-10')+";reportAbsence(446,d,d,'nemoc');return 'ok'})()"),
+    ('musim',"(()=>{const d="+day(399,"get(%d,d)===''",'2027-01-10')+";commitReq(399,'S',d,d,{why:'Musím (nutné)'});return wishOf(399,d)&&wishOf(399,d).kolize?'ok':'FAIL Musím není u vedení'})()"),
+    ('bal','balanceAll()')],clock=(2026,12,23,9))
+print(f'\n{fails} selhalo')
