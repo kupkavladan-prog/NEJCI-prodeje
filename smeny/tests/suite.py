@@ -24,7 +24,7 @@ def day(pin,cond="get(%d,d)==='S'",after='2027-01-05'):return f"monthDays('2027-
 def req(pin,t,why='',var='D'):return f"(()=>{{const d={day(pin) if t!='S' else day(pin,'get(%d,d)===\"\"')};window.{var}=d;commitReq({pin},'{t}',d,d,{{why:'{why}'}});return d}})()"
 def cancel_last(pin):return f"(()=>{{const r=S.rq.find(r=>r.pin==={pin}&&!r.cancel);if(!r)return 'FAIL no rq';cancelRq(r);return 'ok'}})()"
 NORM="(()=>{const o=[];for(const p in S.plan)for(const d in S.plan[p])if(S.plan[p][d]&&d>='2027-01-01'&&d<'2027-02-01')o.push(p+'|'+d+'|'+S.plan[p][d]);return o.sort()})()"
-SNAP="window.SNAP="+NORM
+SNAP="(()=>{if(freeOpen('2027-01'))STORES.forEach(st=>replanStoreMonth(st,'2027-01'));window.SNAP="+NORM+";return 'ok'})()"
 SAME="(()=>{const a=window.SNAP,b="+NORM+";const x=a.filter(v=>!b.includes(v)),y=b.filter(v=>!a.includes(v));return x.length||y.length?'FAIL plán jiný: chybí '+x.slice(0,4)+' navíc '+y.slice(0,4):'ok'})()"
 # Opava 95 Heiserová, 286 Škaroupková; ČB 446 Bednářová, 409 Gottliebová; Blansko 380 Sychra
 for pin,store in [(95,'Opava'),(446,'ČB'),(380,'Blansko')]:
@@ -43,4 +43,19 @@ run('Zamčený měsíc: nemoc → záskok, Musím po uzávěrce',[('lock',"(()=>
     ('nemoc',"(()=>{const d="+day(446,after='2027-01-10')+";reportAbsence(446,d,d,'nemoc');return 'ok'})()"),
     ('musim',"(()=>{const d="+day(399,"get(%d,d)===''",'2027-01-10')+";commitReq(399,'S',d,d,{why:'Musím (nutné)'});return wishOf(399,d)&&wishOf(399,d).kolize?'ok':'FAIL Musím není u vedení'})()"),
     ('bal','balanceAll()')],clock=(2026,12,23,9))
+# ===== volný režim (v106) =====
+TWO="""(()=>{const st=SB.opava;const d=monthDays('2027-01').find(d=>d>'2027-01-11'&&dayInfo(st,d).typ==='wd'&&coverage(st,d).length===dayInfo(st,d).exc&&coverage(st,d).filter(x=>x.store==='opava').length>=2);
+ const ws=staffOf(st).filter(x=>!isDpp(x)&&activeIn(x,'2027-01'));window.D=d;window.WS=ws.map(x=>x.pin);
+ ws.forEach(x=>commitReq(x.pin,'V',d,d,{why:'Rodina'}));
+ if(ws.some(x=>get(x.pin,d)==='S'))return 'FAIL volno nezapsáno';
+ if((S.spor||[]).some(sp=>sp.s===d))return 'FAIL vznikl spor';if(Object.keys(S.moved||{}).some(k=>k.endsWith('|'+d)))return 'FAIL vznikla výměna';
+ const n=coverage(st,d).length;window.N=n;if(n>=dayInfo(st,d).exc)return 'FAIL test: den je pořád pokrytý ('+n+')';if(!storeIssues(st,'2027-01').some(x=>x.lv==='bad'))return 'FAIL den nesvítí';return 'ok n='+n})()"""
+OVER="""(()=>{const st=SB.brno;const p=staffOf(st).find(p=>!isDpp(p));const d=monthDays('2027-01').find(d=>d>'2027-01-11'&&dayInfo(st,d).open&&get(p.pin,d)===''&&legalAdd(p,d));window.D=d;window.PP=p.pin;
+ commitReq(p.pin,'S',d,d,{why:'Rád/a bych'});if(get(p.pin,d)!=='S')return 'FAIL směnu nedostal(a)';replanKeep();STORES.forEach(st=>replanStoreMonth(st,'2027-01'));return get(p.pin,d)==='S'?'ok':'FAIL směna po přepočtu zmizela'})()"""
+LOCK="""(()=>{S.lockAt={'2027-01':'2026-12-10'};autoLock();if(phase('2027-01')!==3)return 'FAIL nezamčeno '+lockDate('2027-01')+' '+realToday();const st=SB.opava,i=dayInfo(st,window.D);const n=coverage(st,window.D).length;return n>=i.exc?'ok':'FAIL po zamčení pořád '+n+' z '+i.exc})()"""
+FOND="""(()=>{const bad=STORES.filter(st=>st.id!=='opava'&&fillHome(st)===false);if(bad.length)return 'FAIL bez plnění: '+bad.map(s=>s.id);if(fillHome(SB.opava))return 'FAIL Opava plní';return 'ok'})()"""
+run('Volný režim: 2× volno v Opavě → bez sporu, den svítí, zamčení srovná',[('snap',SNAP),('two',TWO),('lock',LOCK)],clock=(2026,12,11,17))
+run('Volný režim: Chci směnu nad plán zůstane i po přepočtu',[('over',OVER)])
+run('Plnění do fondu všude kromě Opavy',[('fond',FOND)])
+
 print(f'\n{fails} selhalo')
