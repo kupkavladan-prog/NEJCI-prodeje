@@ -521,6 +521,8 @@ function migrate(){if(!S.mig80&&S.gen&&SB.opavaku){S.mig80=1;try{for(const [ym] 
   /* 21. 12.: volný režim + plnění do fondu všude kromě Opavy */
   if(!S.mig106&&PEOPLE.length&&SB.opava){S.mig106=1;S.fill=S.fill||{};STORES.forEach(st=>{S.fill[st.id]=st.id!=='opava'});try{for(const [ym] of MONTHS)if(phase(ym)===1&&S.gen&&S.gen[ym])STORES.forEach(st=>replanStoreMonth(st,ym))}catch(e){console.warn(e)}}
   /* 21. 12.: Vladan – Opavu vymazat (požadavky, spory, výměny, záskoky od 1. 1. 2027) a přeplánovat načisto; schválené dovolené zůstávají */
+  /* 21. 12. 15:45: Vladan – Opava úplně: i dovolené a „Jak chci pracovat“ */
+  if(!S.mig108&&typeof realToday==='function'&&realToday()<'2026-12-22'&&phase('2027-01')===1&&SB.opava&&PEOPLE.length){S.mig108=1;S.mig107=1;S.mig105=1;try{resetStore('opava','2027-01-01',{vac:true,pref:true})}catch(e){console.warn(e)}}
   /* 21. 12. 15:30: Vladan – Opavu znovu vynulovat (po zavedení volného režimu) */
   if(!S.mig107&&typeof realToday==='function'&&realToday()<'2026-12-22'&&phase('2027-01')===1&&SB.opava&&PEOPLE.length){S.mig107=1;S.mig105=1;try{resetStore('opava','2027-01-01')}catch(e){console.warn(e)}}
   if(!S.mig105&&typeof realToday==='function'&&realToday()<'2026-12-22'&&phase('2027-01')===1&&SB.opava&&PEOPLE.length){S.mig105=1;try{resetStore('opava','2027-01-01')}catch(e){console.warn(e)}}
@@ -1870,7 +1872,12 @@ function replanAll(fromYm){for(const [ym] of MONTHS){if(phase(ym)>=3||!(S.gen&&S
 /* Přepočítat návrh: otevřené měsíce (fáze Přání a Kontrola) znovu sestaví podle aktuálních pravidel, preferencí a požadavků.
    Zachová: požadavky, dovolené, nepřítomnosti, „nemůžu“, preference, počáteční stavy a dny, které už proběhly. Zamčené měsíce se nemění. */
 /* vymazání prodejny pro nové zkoušení: požadavky, spory, oznámení, výměny, záskoky a plán od data D0; schválené dovolené zůstávají */
-function resetStore(stId,D0){const st=SB[stId];if(!st)return;const ps=PEOPLE.filter(p=>p.store===stId),pins=new Set(ps.map(p=>p.pin));
+function resetStore(stId,D0,o){o=o||{};const st=SB[stId];if(!st)return;const ps=PEOPLE.filter(p=>p.store===stId),pins=new Set(ps.map(p=>p.pin));
+  /* o.vac: smazat i dovolené (schválené vrátit přes unVac, pak záznamy pryč); o.pref: vynulovat „Jak chci pracovat“ (auto zůstane) */
+  if(o.vac){const vd=r=>{const x=r.opts&&r.opts[r.pick];return (x?x.to:r.to)||r.from||''};
+    (S.vac||[]).filter(r=>pins.has(r.pin)&&vd(r)>=D0&&r.status==='approved').forEach(r=>{try{unVac(r)}catch(e){console.warn(e)}});
+    S.vac=(S.vac||[]).filter(r=>!(pins.has(r.pin)&&vd(r)>=D0));S.rq=(S.rq||[]).filter(r=>!(pins.has(r.pin)&&r.b>=D0&&r.t==='D'))}
+  if(o.pref){S.pref=S.pref||{};ps.forEach(p=>{const old=S.pref[p.pin];if(!old)return;S.pref[p.pin]={at:nowTs(),blk:'',wk:'',noFrom:'',noTo:'',noWhy:'',note:''};if(old.car)S.pref[p.pin].car=old.car})}
   ps.forEach(p=>{const W=(S.wish||{})[p.pin]||{};for(const d in W)if(d>=D0)delete W[d];const L=(S.part||{})[p.pin]||{};for(const d in L)if(d>=D0)delete L[d];const K=(S.lek||{})[p.pin]||{};for(const d in K)if(d>=D0)delete K[d]});
   S.rq=(S.rq||[]).filter(r=>!(pins.has(r.pin)&&r.b>=D0&&r.t!=='D'));
   S.spor=(S.spor||[]).filter(x=>!(x.s>=D0&&(x.store===stId||(x.pins||[]).some(q=>pins.has(q)))));
@@ -1878,9 +1885,9 @@ function resetStore(stId,D0){const st=SB[stId];if(!st)return;const ps=PEOPLE.fil
   S.req=(S.req||[]).filter(r=>!(r.s>=D0&&(pins.has(r.from)||pins.has(r.absent)||r.store===stId)));
   const M=S.moved||{};for(const k in M){const [q,d]=k.split('|');if(d>=D0&&(pins.has(+q)||pins.has(M[k].from)))delete M[k]}
   for(const [ym] of MONTHS){if(ym<D0.slice(0,7)||phase(ym)>=3)continue;if(S.leadInit)delete S.leadInit[stId+'|'+ym];
-    monthDays(ym).forEach(d=>{if(d<D0)return;ps.forEach(p=>{const v=get(p.pin,d);if(v&&v!=='D')set(p.pin,d,'')});PEOPLE.forEach(p=>{if(!pins.has(p.pin)&&get(p.pin,d)==='V:'+stId)set(p.pin,d,'')})});
+    monthDays(ym).forEach(d=>{if(d<D0)return;ps.forEach(p=>{const v=get(p.pin,d);if(v&&(v!=='D'||o.vac))set(p.pin,d,'')});PEOPLE.forEach(p=>{if(!pins.has(p.pin)&&get(p.pin,d)==='V:'+stId)set(p.pin,d,'')})});
     if(S.gen&&S.gen[ym]){generate(st,ym);if(fillHome(st))fillHomeStore(st,ym);monthDays(ym).forEach(d=>trimOver(st,d))}}
-  (S.notes=S.notes||[]).unshift({id:nid(),t:S.today,lv:'info',txt:`${st.name}: požadavky, spory a výměny od ${fmtD(D0)} vymazány, plán sestaven znovu – můžete zadávat nanovo. Schválené dovolené zůstaly.`});
+  (S.notes=S.notes||[]).unshift({id:nid(),t:S.today,lv:'info',txt:`${st.name}: požadavky, spory a výměny od ${fmtD(D0)} vymazány${o.vac?', i dovolené':''}${o.pref?', nastavení „Jak chci pracovat“ vynulováno':''}, plán sestaven znovu – můžete zadávat nanovo.${o.vac?'':' Schválené dovolené zůstaly.'}`});
   log(`vymazal ${st.name} od ${fmtD(D0)} pro nové zkoušení`);SV++}
 function replanKeep(){const out=[];const t0=S.today;
   for(const [ym] of MONTHS){if(phase(ym)>=3||!(S.gen&&S.gen[ym])||ym<t0.slice(0,7))continue;
