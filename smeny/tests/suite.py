@@ -53,10 +53,26 @@ TWO="""(()=>{const st=SB.opava;const d=monthDays('2027-01').find(d=>d>'2027-01-1
 OVER="""(()=>{const st=SB.brno;const p=staffOf(st).find(p=>!isDpp(p));const d=monthDays('2027-01').find(d=>d>'2027-01-11'&&dayInfo(st,d).open&&get(p.pin,d)===''&&legalAdd(p,d));window.D=d;window.PP=p.pin;
  commitReq(p.pin,'S',d,d,{why:'Rád/a bych'});if(get(p.pin,d)!=='S')return 'FAIL směnu nedostal(a)';replanKeep();STORES.forEach(st=>replanStoreMonth(st,'2027-01'));return get(p.pin,d)==='S'?'ok':'FAIL směna po přepočtu zmizela'})()"""
 LOCK="""(()=>{S.lockAt={'2027-01':'2026-12-10'};autoLock();if(phase('2027-01')!==3)return 'FAIL nezamčeno '+lockDate('2027-01')+' '+realToday();const st=SB.opava,i=dayInfo(st,window.D);const n=coverage(st,window.D).length;return n>=i.exc?'ok':'FAIL po zamčení pořád '+n+' z '+i.exc})()"""
-FOND="""(()=>{const bad=STORES.filter(st=>st.id!=='opava'&&fillHome(st)===false);if(bad.length)return 'FAIL bez plnění: '+bad.map(s=>s.id);if(fillHome(SB.opava))return 'FAIL Opava plní';return 'ok'})()"""
+FOND="""(()=>{const K=['blansko','bruntal','prerov'];const bad=STORES.filter(st=>fillHome(st)!==K.includes(st.id));return bad.length?'FAIL plnění do fondu: '+bad.map(s=>s.id+'='+fillHome(s)):'ok'})()"""
+MIG116="""(()=>{const ym='2027-01',K=['blansko','bruntal','prerov'];const w=JSON.stringify(S.wish),vac=JSON.stringify(S.vac);
+ STORES.forEach(st=>{S.fill[st.id]=st.id!=='opava'});STORES.forEach(st=>replanStoreMonth(st,ym));
+ const navic=st=>monthDays(ym).filter(d=>dayInfo(st,d).open&&coverage(st,d).length>dayInfo(st,d).min).length;const pod=()=>STORES.map(st=>monthDays(ym).filter(d=>dayInfo(st,d).open&&coverage(st,d).length<dayInfo(st,d).min).length).join();
+ if(!navic(SB.modo))return 'FAIL test nic netestuje';const p0=pod(),plan=id=>JSON.stringify(staffOf(SB[id]).map(p=>monthDays(ym).map(d=>get(p.pin,d))));const k0=K.map(plan).join();
+ delete S.mig116;migrate();if(STORES.some(st=>fillHome(st)!==K.includes(st.id)))return 'FAIL přepínače';
+ const n=['cb','hk','mb','olhana','plzen','butovice','modo','brno'].filter(id=>navic(SB[id]));if(n.length)return 'FAIL lidé navíc: '+n;if(pod()!==p0)return 'FAIL pod minimem '+p0+' / '+pod();
+ if(K.map(plan).join()!==k0)return 'FAIL změnil se plán Blansko/Bruntál/Přerov';if(JSON.stringify(S.wish)!==w||JSON.stringify(S.vac)!==vac)return 'FAIL požadavky/dovolené';
+ const a=JSON.stringify(S.plan);migrate();return JSON.stringify(S.plan)===a?'ok':'FAIL migrace běží opakovaně'})()"""
 run('Volný režim: 2× volno v Opavě → bez sporu, den svítí, zamčení srovná',[('snap',SNAP),('two',TWO),('lock',LOCK)],clock=(2026,12,11,17))
 run('Volný režim: Chci směnu nad plán zůstane i po přepočtu',[('over',OVER)])
-run('Plnění do fondu všude kromě Opavy',[('fond',FOND)])
+run('Plnění do fondu jen Blansko, Bruntál, Přerov',[('fond',FOND)])
+FTL="""(()=>{const ym='2027-01';S.role='vedeni';S.netView='nastaveni';S.store=null;render();const btn=id=>document.querySelector('[data-act="fillCfg"][data-st="'+id+'"]');
+ if(document.querySelectorAll('[data-act="fillCfg"]').length!==STORES.length)return 'FAIL chybí tlačítka';
+ STORES.forEach(st=>replanStoreMonth(st,ym));const all=()=>JSON.stringify(STORES.map(st=>staffOf(st).map(p=>monthDays(ym).map(d=>get(p.pin,d)))));const oth=()=>JSON.stringify(STORES.filter(s=>s.id!=='modo').map(st=>staffOf(st).map(p=>monthDays(ym).map(d=>get(p.pin,d)))));
+ const h=()=>staffOf(SB.modo).reduce((a,p)=>a+planned(p,ym).total,0);const a0=all(),o0=oth(),h0=h(),w0=JSON.stringify(S.wish);
+ btn('modo').click();if(!fillHome(SB.modo)||btn('modo').getAttribute('aria-pressed')!=='true')return 'FAIL nezapnulo';if(!(h()>h0))return 'FAIL nepřidalo hodiny';if(oth()!==o0)return 'FAIL změnilo jiné prodejny';
+ btn('modo').click();if(fillHome(SB.modo))return 'FAIL nevypnulo';if(all()!==a0)return 'FAIL vypnutí nevrátilo plán';return JSON.stringify(S.wish)===w0?'ok':'FAIL požadavky'})()"""
+run('Nastavení: tlačítko plnění do fondu zapne, vypne a vrátí plán',[('btn',FTL)])
+run('v116: vypnutí plnění odebere lidi navíc, zbytek beze změny',[('mig',MIG116)])
 
 KOMP="""(()=>{const ym='2027-02';ensureMonth(ym);const st=SB.opava;const d='2027-02-11';
  commitReq(286,'V',d,d,{why:'Rodina'});commitReq(393,'V',d,d,{why:'Rodina'});commitReq(9,'X',d,d,{why:'Zdraví'});commitReq(95,'X',d,d,{why:'Zdraví'});
