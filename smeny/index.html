@@ -1375,6 +1375,32 @@ function dohodaUndo(x){const A=P[x.from],B=P[x.to];x.status='cancelled';if(!A||!
   note('info',`Domluva ${fmtD(x.s)} zrušena – směnu má zase ${full(B)}.`)}
 function dohodaCard(x){const A=P[x.from],i=dayInfo(storeOf(A),x.s);return `<div class="req inc"><div><span class="chip">domluva</span> <b>${esc(full(A))}</b> by chtěla vaši směnu <b>${fmtD(x.s)}</b> ${i.from}–${i.to}${x.note?` · „${esc(x.note)}“`:''}. Když souhlasíte, budete mít ten den volno a o ${fmtH(i.h)} méně.</div>
   <div class="row"><button class="btn sm primary" data-act="dohYes" data-id="${x.id}">Ano, pustím</button><button class="btn sm" data-act="dohNo" data-id="${x.id}">Ne</button></div></div>`}
+/* ===== Reset jedné prodejny (Vladan 22. 12.): plán se sestaví znovu jen z požadavků.
+   ZŮSTÁVÁ: Jak chci pracovat, všechny požadavky (Moje požadavky – volno, nemůžu, chci směnu, lékař, část dne), dovolené, domluvy s kolegyní.
+   MAŽE SE: ruční úpravy plánu, doplnění, výměny a jejich oznámení, spory, otevřené prosby o záskok, výpomoci jiných lidí v této prodejně, použitá varianta Kompromisu, příznaky kolizí. ===== */
+function storeResetPlan(stId,fromYm){const st=SB[stId];if(!st)return 0;const ps=staffOf(st),pins=new Set(ps.map(p=>p.pin));let n=0;
+  for(const [ym] of MONTHS){if(ym<fromYm||phase(ym)>=3||!(S.gen&&S.gen[ym]))continue;const d0=ym+'-01'>S.today?ym+'-01':S.today;
+    if(S.kVar)delete S.kVar[stId+'|'+ym];if(S.leadInit)delete S.leadInit[stId+'|'+ym];
+    monthDays(ym).forEach(d=>{if(d<d0)return;
+      ps.forEach(p=>{const v=get(p.pin,d),w=wishOf(p.pin,d);if(w){delete w.kolize;delete w.yielded;delete w.spor;delete w.blk}
+        const nv=v==='D'&&onVac(p.pin,d)?'D':String(v).startsWith('V:')?v:w&&w.v==='X'?'X':w&&w.v==='D'?'D':'';if(v!==nv){set(p.pin,d,nv);n++}
+        delete (S.moved||{})[p.pin+'|'+d]});
+      PEOPLE.forEach(p=>{if(!pins.has(p.pin)&&get(p.pin,d)==='V:'+stId){set(p.pin,d,'');n++}})});
+    S.spor=(S.spor||[]).filter(x=>!(x.s>=d0&&x.s.startsWith(ym)&&(x.store===stId||(x.pins||[]).some(q=>pins.has(q)))));
+    S.chg=(S.chg||[]).filter(c=>!(c.s>=d0&&c.s.startsWith(ym)&&(pins.has(c.R)||pins.has(c.C))));
+    S.req=(S.req||[]).filter(r=>!(r.s>=d0&&r.s.startsWith(ym)&&r.status==='open'&&(pins.has(r.from)||r.store===stId)));
+    /* znovu: přání „Chci směnu“ (i z domluv), pak plán podle pravidel */
+    ps.forEach(p=>monthDays(ym).forEach(d=>{if(d<d0)return;const w=wishOf(p.pin,d);if(w&&w.v==='S'&&!isW(get(p.pin,d))&&get(p.pin,d)!=='D'&&legalAdd(p,d))set(p.pin,d,'S')}));
+    try{replanStoreMonth(st,ym)}catch(e){console.warn(e)}}
+  delete KS[stId+'|'+S.ym];
+  note('info',`${st.name}: plán od ${monthLabel(fromYm)} sestaven znovu podle požadavků (reset prodejny). Požadavky a nastavení „Jak chci pracovat“ zůstaly.`);
+  S.audit.unshift({t:new Date().toISOString(),who:S.role==='prodavac'&&P[S.pin]?full(P[S.pin]):'vedení',txt:`reset prodejny ${st.name} od ${monthLabel(fromYm)}`});SV++;return n}
+function storeResetHtml(stId){const st=SB[stId];const open=MONTHS.filter(([ym])=>phase(ym)<3&&S.gen&&S.gen[ym]);
+  return `<p><b>${esc(st.name)}</b> – plán se sestaví znovu jen z požadavků lidí.</p>
+   <div class="card"><b>Zůstane:</b><ul><li>Jak chci pracovat (osobní nastavení)</li><li>Moje požadavky – volno, nemůžu, chci směnu, lékař, část dne</li><li>Dovolené a domluvy s kolegyní</li><li>Zamčené měsíce se nemění</li></ul>
+   <b>Smaže se:</b><ul><li>ruční úpravy plánu a doplnění směn</li><li>výměny a jejich oznámení, spory, otevřené prosby o záskok</li><li>výpomoci kolegyň z jiných prodejen v této prodejně</li><li>použitá varianta Kompromisu</li></ul></div>
+   ${open.length?`<label class="form" style="display:block">Od měsíce<select id="srFrom" style="width:100%">${open.map(([ym,l])=>`<option value="${ym}"${ym===S.ym?' selected':''}>${esc(l)}</option>`).join('')}</select></label>
+   <div class="row"><button class="btn primary" data-act="stResetGo" data-st="${stId}">↺ Resetovat ${esc(st.name)}</button><button class="btn" data-act="closeSheet">Zrušit</button></div><small class="muted">Dny před dneškem se nemění.</small>`:'<p class="empty">Žádný otevřený měsíc – zamčené měsíce se neresetují.</p>'}`}
 function cancelRq(rec){rec.cancel=nowTs();const pin=rec.pin;
   if(rec.dohoda){(S.dohoda||[]).filter(x=>x.rid===rec.id).forEach(x=>{if(x.status==='open')x.status='cancelled';else if(x.status==='accepted')dohodaUndo(x)});note('info',`${full(P[pin])} zrušila domluvu s kolegyní ${fmtD(rec.a)}${rec.b!==rec.a?'–'+fmtD(rec.b):''}.`);return}
   if(rec.t==='D'){const r=S.vac.find(x=>x.id===rec.vac);if(r){unVac(r);r.status='cancelled';recheckVac()}}
@@ -1831,7 +1857,7 @@ function renderStore(st){
     :bad.length?`<input type="text" id="excReason" placeholder="Důvod výjimky, např. výpomoc z Olomouce" aria-label="Důvod výjimky"><button class="btn sm" data-act="lockExc">Zamknout s výjimkou</button>`
     :`<button class="btn primary sm" data-act="lock">Zamknout plán prodejny</button>`;
   const akce=S.akce.filter(a=>a.store===st.id&&a.from<=days[days.length-1]&&a.to>=days[0]).map(a=>`<div class="row between"><span><b>${esc(a.name)}</b>${a.kind==='prace'?' <span class="chip info">extra práce</span>':''} · ${fmtD(a.from)}–${fmtD(a.to)}</span><span class="row"><span class="chip acc">min. ${a.min} lidé</span><button class="btn sm danger" data-act="delAkce" data-id="${a.id}" aria-label="Smazat akci">Smazat</button></span></div>`).join('')||'<p class="empty">Žádná akce.</p>';
-  return `<div class="row between"><button class="link" data-act="back">← Celá síť</button><div class="row"><button class="btn sm" data-act="reqGrid" data-st="${st.id}">📋 Požadavky všech</button>${ph===1?`<button class="btn sm" data-act="komp" data-st="${st.id}">⚖️ Kompromis</button>`:''}${ph<3?`<button class="btn sm" data-act="fillT" title="Zapnuto: lidé dostanou směny do výše úvazku. Vypnuto: jen minimum obsazení, zbytek jde do mínusu.">Doplňovat do fondu: <b>${fillHome(st)?'ano':'ne'}</b></button><button class="btn sm" data-act="regen">Navrhnout plán znovu</button>`:`<span class="chip">Doplňování do fondu: ${fillHome(st)?'ano':'ne'}</span>`}</div></div>
+  return `<div class="row between"><button class="link" data-act="back">← Celá síť</button><div class="row"><button class="btn sm" data-act="reqGrid" data-st="${st.id}">📋 Požadavky všech</button>${ph===1?`<button class="btn sm" data-act="komp" data-st="${st.id}">⚖️ Kompromis</button>`:''}${ph<3?`<button class="btn sm" data-act="fillT" title="Zapnuto: lidé dostanou směny do výše úvazku. Vypnuto: jen minimum obsazení, zbytek jde do mínusu.">Doplňovat do fondu: <b>${fillHome(st)?'ano':'ne'}</b></button><button class="btn sm" data-act="regen">Navrhnout plán znovu</button><button class="btn sm" data-act="stReset" data-st="${st.id}">↺ Reset prodejny</button>`:`<span class="chip">Doplňování do fondu: ${fillHome(st)?'ano':'ne'}</span>`}</div></div>
   <section class="card"><div class="row between"><div><h2>${esc(st.name)} · ${monthLabel(ym)}</h2><small>${esc(st.fmt)} · směna Po–Pá ${st.wd.join('–')} (${fmtH(shiftH(...st.wd))})${st.sa?` · So ${st.sa.join('–')}`:''}${st.su?` · Ne ${st.su.join('–')}`:' · Ne zavřeno'} · Po–Pá nutně ${cfgOf(st).need.wd}, ideálně ${cfgOf(st).ideal.wd} · výpomoc ${cfgOf(st).auto?'automaticky':'jen ručně'}</small></div><div class="row">${lockBox}</div></div>
     <div class="row" style="gap:18px"><span>Potřeba <b class="num">${fmtH(c.need)}</b></span><span>Fond týmu <b class="num">${fmtH(c.fond)}</b></span><span>Rezerva <b class="num" style="color:${c.res<0?'var(--bad)':'var(--ok)'}">${sgnH(c.res)}</b></span>
       <span class="muted">${c.res<0?'Tým nemá na pokrytí minima dost hodin. Bez výpomoci zůstanou dny s jedním člověkem nebo nepokryté.':`≈ ${Math.floor(c.res/(shiftH(...st.wd)||8))} směn volné kapacity na dovolené, akce a výpomoc.`}</span></div>
@@ -2709,6 +2735,8 @@ document.addEventListener('click',e=>{
   if(a==='back'){S.store=null;render();return}
   if(a==='openDay'){openDay(b.dataset.v);return}
   if(a==='closeSheet'){$('sheet').hidden=true;render();return}
+  if(a==='stReset'){openSheetH('↺ Reset prodejny',storeResetHtml(b.dataset.st));return}
+  if(a==='stResetGo'){const st=SB[b.dataset.st];const ym=($('srFrom')||{}).value||S.ym;const n=storeResetPlan(st.id,ym);$('sheet').hidden=true;save();render();toast(`${st.name}: plán sestaven znovu podle požadavků (${n} změn).`);return}
   if(a==='fillT'){const st=SB[S.store];S.fill=S.fill||{};S.fill[st.id]=!fillHome(st);log(`${st.name}: doplňování do fondu ${S.fill[st.id]?'zapnuto':'vypnuto'}`);b.dataset.act='regen';}
   if(b.dataset.act==='regen'){const st=SB[S.store];PEOPLE.filter(p=>!isDpp(p)).forEach(p=>monthDays(S.ym).forEach(s=>{const v=get(p.pin,s);if((p.store===st.id&&isW(v))||v==='V:'+st.id)set(p.pin,s,'')}));generate(st,S.ym);fillNetwork(S.ym);if(fillHome(st))fillHomeStore(st,S.ym);if(a==='fillT')b.dataset.act='fillT';render();toast('Systém navrhl plán znovu (dovolené a nepřítomnosti zůstaly)');return}
   if(a==='absence'){openAbsence(b.dataset.s);return}

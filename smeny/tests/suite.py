@@ -73,4 +73,14 @@ DOH="""(()=>{const ym='2027-01';const st=SB.opava;const A=95;
  cancelRq(S.rq.find(q=>q.id===x.rid));return get(B,d)==='S'&&get(A,d)===''?'ok':'FAIL zrušení nevrátilo'})()"""
 run('Domluva s kolegyní: čeká na Ano, přepočet, zrušení',[('doh',DOH)],clock=(2026,12,22,11))
 
+RST="""(()=>{const ym='2027-01';const st=SB.opava;const ps=staffOf(st);S.pref=S.pref||{};S.pref[399]={blk:'5-6',no:[1],noWhy:'Druhá práce'};
+ commitReq(286,'V','2027-01-13','2027-01-13',{why:'Rodina'});commitReq(393,'X','2027-01-14','2027-01-14',{why:'Zdraví'});const dS=monthDays(ym).find(d=>d>'2027-01-15'&&get(258,d)===''&&legalAdd(P[258],d));commitReq(258,'S',dS,dS,{why:'Musím (nutné)'});
+ const dm=monthDays(ym).find(d=>d>'2027-01-16'&&get(9,d)==='S'&&!wishOf(9,d));set(9,dm,'');set(95,dm,'S');S.kVar=S.kVar||{};S.kVar['opava|'+ym]={mode:1,seed:3,off:[399]};
+ const wN=JSON.stringify(ps.map(p=>Object.keys((S.wish||{})[p.pin]||{}).length)),pref=JSON.stringify(S.pref[399]),rq=(S.rq||[]).length;
+ storeResetPlan('opava',ym);
+ if(JSON.stringify(ps.map(p=>Object.keys((S.wish||{})[p.pin]||{}).length))!==wN)return 'FAIL smazané požadavky';if(JSON.stringify(S.pref[399])!==pref)return 'FAIL smazané nastavení';if(S.rq.length!==rq)return 'FAIL smazané rq';
+ if(S.kVar['opava|'+ym])return 'FAIL kompromis zůstal';if(get(393,'2027-01-14')==='S')return 'FAIL Nemůžu nedodrženo';if(get(258,dS)!=='S')return 'FAIL Musím nedodrženo';
+ if(monthDays(ym).some(d=>get(399,d)==='S'&&dow(d)===1))return 'FAIL nastavení pondělí nedodrženo';return 'ok'})()"""
+run('Reset prodejny: plán znovu, požadavky a nastavení zůstanou',[('rst',RST)],clock=(2026,12,11,11))
+
 print(f'\n{fails} selhalo')
