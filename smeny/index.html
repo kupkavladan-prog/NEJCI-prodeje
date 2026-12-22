@@ -521,6 +521,14 @@ function migrate(){if(!S.mig80&&S.gen&&SB.opavaku){S.mig80=1;try{for(const [ym] 
   /* 21. 12.: volný režim + plnění do fondu všude kromě Opavy */
   if(!S.mig106&&PEOPLE.length&&SB.opava){S.mig106=1;S.fill=S.fill||{};STORES.forEach(st=>{S.fill[st.id]=st.id!=='opava'});try{for(const [ym] of MONTHS)if(phase(ym)===1&&S.gen&&S.gen[ym])STORES.forEach(st=>replanStoreMonth(st,ym))}catch(e){console.warn(e)}}
   /* 21. 12.: Vladan – Opavu vymazat (požadavky, spory, výměny, záskoky od 1. 1. 2027) a přeplánovat načisto; schválené dovolené zůstávají */
+  /* 22. 12. 10:10: Vladan – leden znovu otevřít (ještě se na něm pracuje); uzávěrka 31. 12. */
+  if(!S.mig111&&PEOPLE.length&&typeof realToday==='function'&&realToday()<'2027-01-01'){S.mig111=1;S.lockAt=S.lockAt||{};S.lockAt['2027-01']='2026-12-31';
+    if(phase('2027-01')===3){const keep=[];PEOPLE.forEach(p=>monthDays('2027-01').forEach(d=>{const w=wishOf(p.pin,d);if(w&&w.yielded==='zamčení'){delete w.yielded;w.kolize=false}}));
+      const g=get(409,'2027-01-02');S.phase['2027-01']=1;if(S.lock)delete S.lock['2027-01'];
+      try{STORES.forEach(st=>replanStoreMonth(st,'2027-01'))}catch(e){console.warn(e)}
+      if(g==='S'&&P[409]){S.wish[409]=S.wish[409]||{};S.wishSeq=(S.wishSeq||0)+1;S.wish[409]['2027-01-02']={v:'S',why:'Musím (nutné)',note:'Má směna dle plánu krátký dlouhý (zadal Vladan 22. 12.)',at:nowTs(),seq:S.wishSeq};set(409,'2027-01-02','S')}
+      (S.notes=S.notes||[]).unshift({id:nid(),t:S.today,lv:'info',txt:'Leden 2027 je znovu otevřený – můžete dál zadávat a zkoušet. Doplnění směn z automatického zamčení 22. 12. bylo vráceno, plán je přepočítaný. Nová uzávěrka: čt 31. 12.'});
+      (S.audit=S.audit||[]).unshift({t:new Date().toISOString(),who:'aplikace (pokyn Vladana)',txt:'leden 2027 odemčen, uzávěrka 31. 12., plán přepočítán'})}}
   /* 22. 12.: majitel – dovolená podle zákona: den dovolené = naplánovaná pracovní doba bez přestávky (Opava 9,5 h), celá firma */
   if(!S.mig110&&PEOPLE.length){S.mig110=1;S.ruleV=S.ruleV||[];S.ruleV.forEach(x=>{if(x.v&&x.v.vacGross!=null)x.v.vacGross=0});
     let ex=S.ruleV.find(x=>x.from==='2027-01');if(ex)ex.v.vacGross=0;else{S.ruleV.push({from:'2027-01',v:{vacGross:0},why:'Dovolená podle zákona – den = odpracované hodiny bez přestávky (majitel 22. 12. 2026)',at:S.today});S.ruleV.sort((a,b)=>a.from.localeCompare(b.from))}
