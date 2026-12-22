@@ -2738,6 +2738,9 @@ document.addEventListener('click',e=>{
   if(a==='stReset'){openSheetH('↺ Reset prodejny',storeResetHtml(b.dataset.st));return}
   if(a==='stResetGo'){const st=SB[b.dataset.st];const ym=($('srFrom')||{}).value||S.ym;const n=storeResetPlan(st.id,ym);$('sheet').hidden=true;save();render();toast(`${st.name}: plán sestaven znovu podle požadavků (${n} změn).`);return}
   if(a==='fillT'){const st=SB[S.store];S.fill=S.fill||{};S.fill[st.id]=!fillHome(st);log(`${st.name}: doplňování do fondu ${S.fill[st.id]?'zapnuto':'vypnuto'}`);b.dataset.act='regen';}
+  if(b.dataset.act==='regen'&&freeOpen(S.ym)){const st=SB[S.store];for(const [ym] of MONTHS)if(phase(ym)<3&&S.gen&&S.gen[ym]&&ym>=S.ym)replanStoreMonth(st,ym);
+    if(a==='fillT'){b.dataset.act='fillT';note('info',`${st.name}: doplňování do fondu ${fillHome(st)?'zapnuto':'vypnuto'}, plán přepočítán.`);S.audit.unshift({t:new Date().toISOString(),who:'vedení',txt:`${st.name}: doplňování do fondu ${fillHome(st)?'zapnuto':'vypnuto'}`})}
+    save();render();toast(`${st.name}: plán přepočítán podle požadavků (doplňování do fondu: ${fillHome(st)?'ano':'ne'})`);return}
   if(b.dataset.act==='regen'){const st=SB[S.store];PEOPLE.filter(p=>!isDpp(p)).forEach(p=>monthDays(S.ym).forEach(s=>{const v=get(p.pin,s);if((p.store===st.id&&isW(v))||v==='V:'+st.id)set(p.pin,s,'')}));generate(st,S.ym);fillNetwork(S.ym);if(fillHome(st))fillHomeStore(st,S.ym);if(a==='fillT')b.dataset.act='fillT';render();toast('Systém navrhl plán znovu (dovolené a nepřítomnosti zůstaly)');return}
   if(a==='absence'){openAbsence(b.dataset.s);return}
   if(a==='absEdit'){openAbsEdit(b.dataset.s);return}
