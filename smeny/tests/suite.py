@@ -66,4 +66,11 @@ KOMP="""(()=>{const ym='2027-02';ensureMonth(ym);const st=SB.opava;const d='2027
  commitReq(258,'S','2027-02-20','2027-02-20',{why:'Rád/a bych'});if(!S.kVar['opava|'+ym])return 'FAIL varianta zmizela';kOff('opava',ym);return S.kVar['opava|'+ym]?'FAIL nezrušeno':'ok'})()"""
 run('Kompromis: varianta, použití, zrušení',[('komp',KOMP)])
 
+DOH="""(()=>{const ym='2027-01';const st=SB.opava;const A=95;
+ const d=monthDays(ym).find(d=>d>'2027-01-05'&&get(A,d)===''&&staffOf(st).some(c=>c.pin!==A&&get(c.pin,d)==='S')&&legalAdd(P[A],d));if(!d)return 'ok (není den)';const B=staffOf(st).find(c=>c.pin!==A&&get(c.pin,d)==='S').pin;
+ commitReq(A,'S',d,d,{why:'Domluva s kolegyní',with:B});if(get(B,d)!=='S'||get(A,d)==='S')return 'FAIL změnilo se před potvrzením';
+ const x=S.dohoda[S.dohoda.length-1];if(dohodaAccept(x))return 'FAIL nepřijato';STORES.forEach(s=>replanStoreMonth(s,ym));if(get(A,d)!=='S'||get(B,d)!=='')return 'FAIL po přepočtu nesedí';
+ cancelRq(S.rq.find(q=>q.id===x.rid));return get(B,d)==='S'&&get(A,d)===''?'ok':'FAIL zrušení nevrátilo'})()"""
+run('Domluva s kolegyní: čeká na Ano, přepočet, zrušení',[('doh',DOH)],clock=(2026,12,22,11))
+
 print(f'\n{fails} selhalo')

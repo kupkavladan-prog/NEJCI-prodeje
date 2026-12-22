@@ -1122,9 +1122,9 @@ function nWeekHtml(p){const st=storeOf(p);let h='';
 function offersHtml(p){const st=storeOf(p);const per=periodOf(S.today);const se=saldoEst(p,per);
   const cov=S.cover.filter(r=>r.status==='open'&&r.notified.includes(p.pin)&&!r.declined.includes(p.pin));markRead(cov,p.pin);cov.sort((a,b)=>(b.acute?1:0)-(a.acute?1:0)||a.s.localeCompare(b.s));
   const inc=S.req.filter(r=>r.status==='open'&&r.ranked.includes(p.pin)&&!r.declined.includes(p.pin));markRead(inc,p.pin);
-  const bal=balFor(p),chg=chgFor(p),vol=volCovers(p),spr=sporFor(p);
-  if(!cov.length&&!inc.length&&!bal.length&&!chg.length&&!vol.length&&!spr.length)return '';
-  return `<section class="card" style="border-color:var(--accent)"><h3>Nabídky pro vás</h3><small>Prosba, ne povinnost – odmítnutí nemá žádný postih.</small>${spr.map(sp=>sporCard(sp,p,false)).join('')}${chg.map(c=>chgHtml(c,p)).join('')}${bal.map(b=>balOfferHtml(b,p)).join('')}
+  const bal=balFor(p),chg=chgFor(p),vol=volCovers(p),spr=sporFor(p),doh=dohodaFor(p);
+  if(!cov.length&&!inc.length&&!bal.length&&!chg.length&&!vol.length&&!spr.length&&!doh.length)return '';
+  return `<section class="card" style="border-color:var(--accent)"><h3>Nabídky pro vás</h3><small>Prosba, ne povinnost – odmítnutí nemá žádný postih.</small>${doh.map(dohodaCard).join('')}${spr.map(sp=>sporCard(sp,p,false)).join('')}${chg.map(c=>chgHtml(c,p)).join('')}${bal.map(b=>balOfferHtml(b,p)).join('')}
     ${vol.map(r=>{const cs=SB[r.store],i=dayInfo(cs,r.s),t=tripCost(p.pin,r.store,r.s);return `<div class="req inc"><div><span class="chip">otevřená prosba</span> <b>${esc(cs.name)} · ${fmtD(r.s)}</b> ${i.from}–${i.to} – hledá se záskok za ${esc(short(P[r.absent]))}${t.km?` (${t.km} km)`:''}. Nejste navržena, ale můžete se přihlásit${isAcuteCov(r)||cs.id===st.id?'':' – vybere vedení'}.</div>
       <div class="row"><button class="btn sm" data-act="covAcc" data-id="${r.id}">Přihlásit se</button></div></div>`}).join('')}
     ${cov.map(r=>{const cs=SB[r.store],i=dayInfo(cs,r.s);return `<div class="req inc"><div>${r.acute?`<span class="chip bad">AKUTNÍ · ${daysTo(r.s)===0?'dnes':'zítra'}</span> `:''}<b>${esc(cs.name)} · ${fmtD(r.s)}</b> ${i.from}–${i.to}${cs.id!==st.id?' · výpomoc, cestovné':''}</div>
@@ -1145,7 +1145,7 @@ function myReqHtml(p){const l=(S.rq||[]).filter(r=>r.pin===p.pin&&!r.cancel&&r.b
   return `<section class="card"><h3>Moje požadavky</h3>${l.sort((a,b)=>a.a.localeCompare(b.a)).map(r=>{const [lv,t]=rqStatus(r);
     return `<div class="rqi"><div><b>${RQ_E[r.t]} ${RQ_L[r.t]}</b> · ${fmtD(r.a)}${r.b!==r.a?`–${fmtD(r.b)}`:''}${r.t==='L'&&r.lf?` · ${r.lf}–${r.lt}`:''}${r.why?`<br><small>${esc(r.why)}${r.note?' – '+esc(r.note):''}</small>`:''}</div>
       <div style="text-align:right;flex:none"><span class="chip ${lv}">${esc(t)}</span><br><button class="link" data-act="rqCancel" data-id="${r.id}">Zrušit</button></div></div>`}).join('')}</section>`}
-function offerLists(p){const chg=chgFor(p);const cov=S.cover.filter(r=>r.status==='open'&&r.notified.includes(p.pin)&&!r.declined.includes(p.pin));const inc=S.req.filter(r=>r.status==='open'&&r.ranked.includes(p.pin)&&!r.declined.includes(p.pin));return {cov,inc,bal:balFor(p).concat(chg).concat(volCovers(p)).concat(sporFor(p))}}
+function offerLists(p){const chg=chgFor(p);const cov=S.cover.filter(r=>r.status==='open'&&r.notified.includes(p.pin)&&!r.declined.includes(p.pin));const inc=S.req.filter(r=>r.status==='open'&&r.ranked.includes(p.pin)&&!r.declined.includes(p.pin));return {cov,inc,bal:balFor(p).concat(chg).concat(volCovers(p)).concat(sporFor(p)).concat(dohodaFor(p))}}
 function renderSellerApp(){const p=P[S.pin],st=storeOf(p),ym=S.ym,pl=planned(p,ym),f=fond(p,ym);const per=periodOf(S.today);const sn=saldo(p,per,S.today);const v=vacStatus(p);
   const dayH=(p.uv||40)/5;const left=Math.max(0,v.e-v.y);const nv=S.nview||'m';
   if(!S.wk||S.wk.slice(0,7)>ym||addDays(S.wk,6).slice(0,7)<ym)S.wk=monOf(S.today.slice(0,7)===ym?S.today:monthDays(ym)[0]);
@@ -1263,6 +1263,7 @@ function openAddForm(t,s){const p=P[S.pin];s=s||($('pane').dataset.s)||(S.today>
     ${t==='V'?`<label style="grid-column:1/-1;display:flex;flex-direction:row;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="naPart" style="width:22px;height:22px" data-act="naPart"> Jen část dne (odejít dřív / přijít později)</label><label class="napt" hidden>Volno od<input type="time" id="naLf" value="15:00" step="900"></label><label class="napt" hidden>Volno do<input type="time" id="naLt" value="${dayInfo(storeOf(p),s).to||'18:00'}" step="900"></label>`:''}
     ${t==='L'?`<label class="row"><input type="checkbox" id="naFull"> celý den</label><label>Čas od<input type="time" id="naLf" value="09:00" step="900"></label><label>Čas do<input type="time" id="naLt" value="11:00" step="900"></label>`:''}</div>
     ${RQ_WHY[t]?`<div><small class="muted">${t==='S'?'Musíte, nebo byste rád/a? (vyberte)':'Důvod – nepovinné; uvidí ho kolegyně, když chcete volno ve stejný den:'}</small><div class="row">${RQ_WHY[t].map(x=>`<button class="opt" data-act="nWhy" data-v="${esc(x)}" aria-pressed="false">${esc(x)}</button>`).join('')}</div></div>`:''}
+    ${t==='S'?`<label class="form" id="naWithBox" hidden style="display:block">Se kterou kolegyní jste domluvená?<select id="naWith" data-act="naWith" style="width:100%"><option value="">– vyberte –</option>${staffOf(storeOf(p)).filter(c=>c.pin!==p.pin&&!isDpp(c)).map(c=>`<option value="${c.pin}">${esc(full(c))}</option>`).join('')}</select><small class="muted">Kolegyni přijde žádost. Směna se přehodí až po jejím „Ano“.</small></label>`:''}
     <label class="form" style="display:block">Poznámka (nepovinné)<input type="text" id="naNote" placeholder="${t==='D'?'např. prázdniny dětí':'krátce'}" style="width:100%"></label>
     <div class="prev" id="naPrev"></div>
     <div class="row"><button class="btn primary" data-act="nSave">${t==='D'?'Odeslat žádost':'Uložit'}</button><button class="btn" data-act="closeSheet">Zrušit</button></div>
@@ -1271,10 +1272,10 @@ function openAddForm(t,s){const p=P[S.pin];s=s||($('pane').dataset.s)||(S.today>
 function readAdd(){const pn=$('pane');const a=($('naFrom')||{}).value||'';let b=($('naTo')||{}).value||a;if(b<a)b=a;
   const nt=(($('naNote')||{}).value||'').trim();const t=pn.dataset.t;
   /* důvod napsaný jen do poznámky stačí (bere se jako „Jiné“) */
-  return {t,a,b,o:{why:pn.dataset.why||((t==='X'||t==='S')&&nt?'Jiné':''),note:nt,lf:($('naLf')||{}).value,lt:($('naLt')||{}).value,full:!!($('naFull')||{}).checked,part:!!($('naPart')||{}).checked}}}
+  return {t,a,b,o:{why:pn.dataset.why||((t==='X'||t==='S')&&nt?'Jiné':''),note:nt,lf:($('naLf')||{}).value,lt:($('naLt')||{}).value,full:!!($('naFull')||{}).checked,part:!!($('naPart')||{}).checked,with:+(($('naWith')||{}).value||0)||0}}}
 function checkAdd(x){if(!x.a)return 'Vyberte datum';if(x.a<S.today)return 'Datum je v minulosti';if(!inYear(x.a)||!inYear(x.b))return 'Prototyp plánuje rok 2027';
   if(rangeDays(x.a,x.b).length>62)return 'Najednou nejvýš 2 měsíce';if((x.t==='L'&&!x.o.full||(x.t==='V'||x.t==='S')&&x.o.part)&&(!x.o.lf||!x.o.lt||x.o.lt<=x.o.lf))return 'Zadejte čas od–do';
-  if(x.t==='S'&&!x.o.why)return 'Vyberte důvod';return ''}
+  if(x.t==='S'&&!x.o.why)return 'Vyberte důvod';if(x.t==='S'&&/^Domluva/.test(x.o.why)&&!x.o.with)return 'Vyberte kolegyni, se kterou jste domluvená';if(x.t==='S'&&x.o.with&&x.o.part)return 'Domluva s kolegyní jen na celý den';return ''}
 function previewAdd(){const el=$('naPrev');if(!el)return;const x=readAdd();const er=checkAdd(x);if(er&&er!=='Vyberte důvod'){el.innerHTML=`<small>${esc(er)}</small>`;return}
   const snap=JSON.stringify(S);let res;try{res=commitReq(S.pin,x.t,x.a,x.b,x.o)}catch(e){console.error(e);res={msgs:[{lv:'bad',txt:'Náhled se nepodařil'}]}}finally{S=JSON.parse(snap);SV++}
   el.innerHTML=`<b>Co to způsobí</b><ul class="issues">${res.msgs.map(m=>`<li><span class="dot ${m.lv}"></span><span>${esc(m.txt)}</span></li>`).join('')}</ul>${er?`<small style="color:var(--warn);font-weight:600">⚠ ${esc(er)}${er==='Vyberte důvod'?' – klepněte na jeden z důvodů výše, nebo ho napište do poznámky':''}</small>`:''}`}
@@ -1282,6 +1283,7 @@ function makeAsk(pin,s){const {ok}=rankFor(pin,s);const swapMap={};ok.forEach(x=
   const r={id:nid(),from:pin,s,ranked:ok.map(x=>x.pin),swapMap,declined:[],status:ok.length?'open':'nobody',created:Date.now(),at:nowTs()};markSent(r,r.ranked);S.req.unshift(r);return r}
 const dWord=n=>n===1?'den':n<5?'dny':'dní';
 function commitReq(pin,t,a,b,o){const p=P[pin],st=storeOf(p),msgs=[];const days=rangeDays(a,b);
+  if(t==='S'&&o&&o.with&&/^Domluva/.test(o.why||'')&&P[o.with])return dohodaCreate(p,P[o.with],days,o);
   const rec={id:nid(),pin,t,a,b,why:o.why||'',note:o.note||'',lf:t==='L'&&!o.full?o.lf:'',lt:t==='L'&&!o.full?o.lt:'',at:nowTs(),moved:0,kol:0,ask:0,days:0};
   const inM=s=>MONTHS.some(m=>m[0]===s.slice(0,7));
   if(t==='D'){const r={id:nid(),pin,mode:'fixed',from:a,to:b,unit:'d',len:0,note:o.note||'',created:S.today};placeVacFair(r);r.firstPref=r.opts[0]&&r.opts[0].from;S.vac.unshift(r);rec.vac=r.id;rec.days=days.length;
@@ -1347,7 +1349,34 @@ function rqDropDay(pin,s){(S.rq||[]).filter(r=>r.pin===pin&&!r.cancel&&r.t!=='D'
   if(r.a===s&&r.b===s){r.cancel=nowTs();return}if(r.a===s){r.a=addDays(s,1);return}if(r.b===s){r.b=addDays(s,-1);return}
   const r2={...r,id:nid(),a:addDays(s,1)};r.b=addDays(s,-1);S.rq.unshift(r2);
   rangeDays(r2.a,r2.b).forEach(d=>{const w=wishOf(pin,d);if(w&&w.rid===r.id)w.rid=r2.id;const L=((S.lek||{})[pin]||{})[d];if(L&&L.rid===r.id)L.rid=r2.id;const Pt=((S.part||{})[pin]||{})[d];if(Pt&&Pt.rid===r.id)Pt.rid=r2.id})})}
+/* ===== Domluva s kolegyní (Vladan 22. 12.): „Chci směnu – domluva s kolegyní“ = žádost konkrétní kolegyni; směna se přehodí až po jejím Ano. ===== */
+function dohodaCreate(p,c,days,o){S.dohoda=S.dohoda||[];const msgs=[];const rec={id:nid(),pin:p.pin,t:'S',a:days[0],b:days[days.length-1],why:o.why,note:o.note,at:nowTs(),days:0,moved:0,kol:0,ask:0,dohoda:c.pin};
+  days.forEach(s=>{const i=dayInfo(storeOf(p),s);if(!i.open||!MONTHS.some(m=>m[0]===s.slice(0,7))||s<S.today)return;rec.days++;
+    if(isW(get(p.pin,s))){msgs.push({lv:'info',txt:`${fmtD(s)}: směnu už máte.`});return}
+    if(get(c.pin,s)!=='S'){msgs.push({lv:'warn',txt:`${fmtD(s)}: ${short(c)} ten den směnu nemá – není co přehodit. Zadejte „Rád/a bych“, nebo vyberte jinou kolegyni.`});return}
+    if(!legalAdd(p,s)){msgs.push({lv:'warn',txt:`${fmtD(s)}: směna by vám porušila zákonný odpočinek.`});return}
+    S.dohoda.push({id:nid(),rid:rec.id,from:p.pin,to:c.pin,s,status:'open',at:nowTs(),note:o.note||''});
+    msgs.push({lv:'info',txt:`${fmtD(s)}: žádost odeslána – ${short(c)} musí potvrdit. Do té doby se nic nemění.`})});
+  S.rq=S.rq||[];S.rq.unshift(rec);note('info',`${full(p)} žádá ${full(c)} o směnu ${fmtD(rec.a)}${rec.b!==rec.a?'–'+fmtD(rec.b):''} (domluva s kolegyní).`);return {msgs,rec}}
+function dohodaFor(p){return (S.dohoda||[]).filter(x=>x.to===p.pin&&x.status==='open'&&x.s>=S.today)}
+function dohodaAccept(x){const A=P[x.from],B=P[x.to];if(!A||!B)return 'chyba';if(get(B.pin,x.s)!=='S'){x.status='void';return 'Tu směnu už nemáte – žádost propadla.'}
+  if(isW(get(A.pin,x.s))){x.status='void';return 'Kolegyně už směnu má.'}
+  set(B.pin,x.s,'');const ok=legalAdd(A,x.s);if(!ok){set(B.pin,x.s,'S');return `${short(A)} by porušila zákonný odpočinek – přehodit nejde.`}
+  set(A.pin,x.s,'S');const ym=x.s.slice(0,7);
+  if(phase(ym)===1){S.wish[A.pin]=S.wish[A.pin]||{};S.wish[B.pin]=S.wish[B.pin]||{};S.wishSeq=(S.wishSeq||0)+2;
+    x.prevA=wishOf(A.pin,x.s)||null;x.prevB=wishOf(B.pin,x.s)||null;
+    S.wish[A.pin][x.s]={v:'S',why:'Domluva s kolegyní',note:'s '+short(B),at:nowTs(),seq:S.wishSeq-1,rid:x.rid,doh:x.id};
+    S.wish[B.pin][x.s]={v:'',why:'Domluva s kolegyní',note:'pustila '+short(A),at:nowTs(),seq:S.wishSeq,doh:x.id};replanStoreMonth(storeOf(A),ym)}
+  x.status='accepted';x.ans=nowTs();note('info',`${full(B)} pustila ${fmtD(x.s)} směnu kolegyni ${full(A)} (domluva).`);
+  S.audit.unshift({t:new Date().toISOString(),who:full(B),txt:`domluva: ${fmtD(x.s)} směnu převzala ${full(A)}`});return ''}
+function dohodaUndo(x){const A=P[x.from],B=P[x.to];x.status='cancelled';if(!A||!B||x.s<S.today)return;const ym=x.s.slice(0,7);
+  if(phase(ym)===1){[A,B].forEach(q=>{const w=wishOf(q.pin,x.s);if(w&&w.doh===x.id)delete S.wish[q.pin][x.s]});if(get(A.pin,x.s)==='S'&&get(B.pin,x.s)===''&&legalAdd(B,x.s)){set(A.pin,x.s,'');set(B.pin,x.s,'S')}replanStoreMonth(storeOf(A),ym)}
+  else if(get(A.pin,x.s)==='S'&&get(B.pin,x.s)===''){set(A.pin,x.s,'');if(legalAdd(B,x.s))set(B.pin,x.s,'S')}
+  note('info',`Domluva ${fmtD(x.s)} zrušena – směnu má zase ${full(B)}.`)}
+function dohodaCard(x){const A=P[x.from],i=dayInfo(storeOf(A),x.s);return `<div class="req inc"><div><span class="chip">domluva</span> <b>${esc(full(A))}</b> by chtěla vaši směnu <b>${fmtD(x.s)}</b> ${i.from}–${i.to}${x.note?` · „${esc(x.note)}“`:''}. Když souhlasíte, budete mít ten den volno a o ${fmtH(i.h)} méně.</div>
+  <div class="row"><button class="btn sm primary" data-act="dohYes" data-id="${x.id}">Ano, pustím</button><button class="btn sm" data-act="dohNo" data-id="${x.id}">Ne</button></div></div>`}
 function cancelRq(rec){rec.cancel=nowTs();const pin=rec.pin;
+  if(rec.dohoda){(S.dohoda||[]).filter(x=>x.rid===rec.id).forEach(x=>{if(x.status==='open')x.status='cancelled';else if(x.status==='accepted')dohodaUndo(x)});note('info',`${full(P[pin])} zrušila domluvu s kolegyní ${fmtD(rec.a)}${rec.b!==rec.a?'–'+fmtD(rec.b):''}.`);return}
   if(rec.t==='D'){const r=S.vac.find(x=>x.id===rec.vac);if(r){unVac(r);r.status='cancelled';recheckVac()}}
   else if(rec.t==='L'){const L=(S.lek||{})[pin]||{};for(const s in L)if(L[s].rid===rec.id)delete L[s]}
   else if(rec.part){const L=(S.part||{})[pin]||{};for(const s in L)if(L[s].rid===rec.id)delete L[s];if(rec.t==='S')rangeDays(rec.a,rec.b).forEach(s=>{const w=wishOf(pin,s);if(w&&w.rid===rec.id)cancelWish(pin,s)})}
@@ -2697,6 +2726,9 @@ document.addEventListener('click',e=>{
     const txt=reason==='jine'?(($('absTxt')||{}).value||'').trim():'';if(reason==='jine'&&!txt){toast('Napište krátce, jaký důvod');$('absTxt').focus();return}
     const res=reportAbsence(S.pin,s,to<s?s:to,reason);if(txt){S.absTxt=S.absTxt||{};rangeDays(s,to<s?s:to).forEach(d=>S.absTxt[S.pin+'|'+d]=txt);note('info',`${full(P[S.pin])}: nepřítomnost ${fmtD(s)}${to>s?'–'+fmtD(to):''} – jiný důvod: ${txt}`)}$('sheet').hidden=true;render();
     const need=res.filter(x=>x.r);toast(need.length?`Nahlášeno. ${need.filter(x=>x.r.status==='open').length} záskok(y) rozeslány kolegům, vedení ví.`:'Nahlášeno. Prodejna zůstává pokrytá, vedení ví.');return}
+  if(a==='dohYes'||a==='dohNo'){const x=(S.dohoda||[]).find(y=>y.id===+b.dataset.id);if(!x||x.status!=='open'){render();return}
+    if(a==='dohNo'){x.status='declined';x.ans=nowTs();note('info',`${full(P[x.to])} nepustila směnu ${fmtD(x.s)} kolegyni ${full(P[x.from])} – nic se nemění.`);save();render();toast('Odmítnuto – směna zůstává vaše.');return}
+    const er=dohodaAccept(x);save();render();toast(er||`${fmtD(x.s)}: směnu převzala ${short(P[x.from])}.`);if(!$('sheet').hidden)openSheetH('📣 Nabídky pro vás',offersHtml(P[S.pin])||'<p class="empty">Žádné nabídky.</p>');return}
   if(a==='covAcc'){const r=S.cover.find(x=>x.id===+b.dataset.id);if(!r||r.status!=='open'){render();return}
     if(P[S.pin].store!==r.store&&!isAcuteCov(r)){r.int=r.int||{};r.int[S.pin]=nowTs();if(!r.notified.includes(S.pin))r.notified.push(S.pin);rlog(r,S.pin).acc=nowTs();note('info',`Záskok ${fmtD(r.s)} ${SB[r.store].name}: přihlásila se ${full(P[S.pin])} (${tripCost(S.pin,r.store,r.s).km} km) – vyberte v Záskocích.`);log(`${full(P[S.pin])} se hlásí na záskok ${SB[r.store].name} ${fmtD(r.s)}`);render();toast('Děkujeme! Jste přihlášená, vedení vybere nejlepší řešení a dá vám vědět.');return}
     if(!r.notified.includes(S.pin))r.notified.push(S.pin);if(coverAssign(r,S.pin,'self'))toast('Děkujeme! Směna je vaše, vedení dostalo zprávu.');render();return}
@@ -2848,7 +2880,7 @@ document.addEventListener('click',e=>{
   if(a==='nDay'){if(S.paint&&S.role!=='vedeni'){paintDay(b.dataset.s);return}openNDay(b.dataset.s);return}
   if(a==='nAdd'){openAdd(b.dataset.s||'');return}
   if(a==='nType'){openAddForm(b.dataset.t);return}
-  if(a==='nWhy'){$('pane').dataset.why=b.dataset.v;b.parentElement.querySelectorAll('[data-act="nWhy"]').forEach(x=>x.setAttribute('aria-pressed',x===b));previewAdd();return}
+  if(a==='nWhy'){$('pane').dataset.why=b.dataset.v;if($('naWithBox'))$('naWithBox').hidden=!/^Domluva/.test(b.dataset.v);b.parentElement.querySelectorAll('[data-act="nWhy"]').forEach(x=>x.setAttribute('aria-pressed',x===b));previewAdd();return}
   if(a==='nSave'){const x=readAdd();const er=checkAdd(x);if(er){toast(er);return}const res=commitReq(S.pin,x.t,x.a,x.b,x.o);$('sheet').hidden=true;render();
     const m=res.msgs.find(m=>m.lv==='warn'||m.lv==='bad')||res.msgs.find(m=>m.lv==='info')||res.msgs[0];toast(`Uloženo. ${m?m.txt:''}`);return}
   if(a==='rqCancel'){const r=(S.rq||[]).find(x=>x.id===+b.dataset.id);if(r){const inList=!!b.closest('#pane section');cancelRq(r);render();if(inList)openSheetH('📋 Moje požadavky',myReqHtml(P[S.pin]).replace(/^<section class="card"><h3>Moje požadavky<\/h3>/,'<section>'));else $('sheet').hidden=true;toast(r.t==='D'?'Žádost o dovolenou zrušena':'Požadavek zrušen')}return}
