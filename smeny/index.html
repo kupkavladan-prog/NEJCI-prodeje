@@ -540,6 +540,10 @@ function migrate(){if(!S.mig80&&S.gen&&SB.opavaku){S.mig80=1;try{for(const [ym] 
     try{for(const [ym] of MONTHS)if(phase(ym)===1&&S.gen&&S.gen[ym])was.forEach(st=>replanStoreMonth(st,ym))}catch(e){console.warn(e)}
     if(was.length){(S.notes=S.notes||[]).unshift({id:nid(),t:S.today,lv:'info',txt:'Doplňování směn do fondu platí nově jen pro Blansko, Bruntál a Přerov. Na ostatních prodejnách zmizely směny navíc (druhý člověk hlavně o víkendu) a plán otevřených měsíců je přepočítaný. Požadavky a dovolené zůstaly. Dotčené prodejny: '+was.map(st=>st.name).join(', ')+'.'});
       was.forEach(st=>(S.audit=S.audit||[]).unshift({t:new Date().toISOString(),who:'aplikace (pokyn Vladana)',txt:st.name+': doplňování do fondu vypnuto, otevřené měsíce přepočítány podle požadavků'}))}}
+  /* 22. 12. 16:46: Vladan – víkendy vcelku; otevřené měsíce prodejen s půlenými víkendy se jednou přepočítají */
+  if(!S.mig117&&PEOPLE.length&&SB.opava){S.mig117=1;const was=[];try{STORES.forEach(st=>{let k=0;for(const [ym] of MONTHS)if(phase(ym)===1&&S.gen&&S.gen[ym]&&ym>=S.today.slice(0,7)&&staffOf(st).some(p=>activeIn(p,ym)&&halfWeekends(p,ym).length)){replanStoreMonth(st,ym);k++}if(k)was.push(st)})}catch(e){console.warn(e)}
+    if(was.length){(S.notes=S.notes||[]).unshift({id:nid(),t:S.today,lv:'info',txt:'Víkendy vcelku: kdo jde v sobotu, jde i v neděli, a kdo má volno, má volný celý víkend. Rozdělený zůstane jen tam, kde to jinak nejde (požadavky, odpočinek, obsazení). Otevřené měsíce jsou přepočítané, požadavky a dovolené zůstaly. Dotčené prodejny: '+was.map(st=>st.name).join(', ')+'.'});
+      was.forEach(st=>(S.audit=S.audit||[]).unshift({t:new Date().toISOString(),who:'aplikace (pokyn Vladana)',txt:st.name+': víkendy vcelku, otevřené měsíce přepočítány'}))}}
   /* 21. 12. 15:45: Vladan – Opava úplně: i dovolené a „Jak chci pracovat“ */
   if(!S.mig108&&typeof realToday==='function'&&realToday()<'2026-12-22'&&phase('2027-01')===1&&SB.opava&&PEOPLE.length){S.mig108=1;S.mig107=1;S.mig105=1;try{resetStore('opava','2027-01-01',{vac:true,pref:true})}catch(e){console.warn(e)}}
   /* 21. 12. 15:30: Vladan – Opavu znovu vynulovat (po zavedení volného režimu) */
@@ -728,6 +732,40 @@ function fillNetwork(ym){
         .sort((a,b)=>km(a.store,st.id)-km(b.store,st.id)||saldo(a,periodOf(s)).d-saldo(b,periodOf(s)).d)[0];
       if(!c)break;set(c.pin,s,'V:'+st.id);n++}}}
 }
+/* ===== Víkendy vcelku (Vladan 22. 12. 2026): kdo jde v sobotu, jde i v neděli; kdo má volno, má volný celý víkend. =====
+   Po sestavení plánu se půlené víkendy srovnají prohozením směn ve dvojici (počet lidí na dni se nemění, hodiny se vyrovnají jinou směnou).
+   Nikdy nemění: zadané „Chci směnu“, Chci volno / Nemůžu / dovolenou, zamčené plány, proběhlé dny, odpočinky, vedoucí Po–Pá. */
+function wkPairs(st,ym){const out=[];const on=d=>{const i=dayInfo(st,d);return i.open&&i.min>0};/* neděle bez plánovaného obsazení (Opava kuchyně) se nepáruje */
+  for(const d of monthDays(ym)){if(dow(d)===6){const su=addDays(d,1);if(su.slice(0,7)===ym&&on(d)&&on(su))out.push([d,su])}
+    else if(dow(d)===0&&addDays(d,-1).slice(0,7)!==ym){const sa=addDays(d,-1);if(on(sa)&&on(d))out.push([sa,d])}}return out}
+function halfWeekends(p,ym){return wkPairs(storeOf(p),ym).filter(([a,b])=>isW(get(p.pin,a))!==isW(get(p.pin,b)))}
+function wholeWeekends(st,ym){if(phase(ym)>=3||leadPlanning(st,ym))return 0;const pairs=wkPairs(st,ym);const ps=staffOf(st).filter(p=>activeIn(p,ym)&&!isDpp(p));if(!pairs.length||ps.length<2)return 0;
+  const md=monthDays(ym),H={};md.forEach(d=>{const i=dayInfo(st,d);H[d]=i.open?i.h:0});
+  const wkB=ym>MONTHS[0][0]?wkStats(st,MONTHS[0][0]+'-01',addDays(ym+'-01',-1)):{};
+  const hrs=p=>md.reduce((a,d)=>a+(isW(get(p.pin,d))?H[d]:0),0);const h0={};ps.forEach(p=>h0[p.pin]=hrs(p));
+  const cost=p=>{const x=prefOf(p.pin);let v=0,u=0;for(const [a,b] of pairs){const A=isW(get(p.pin,a)),B=isW(get(p.pin,b));if(A!==B)v+=10;if(A||B)u++}
+    if(x.wk&&x.wk<9)v+=6*Math.max(0,u-x.wk);const y=u+(wkB[p.pin]?wkB[p.pin].d/2:0);v+=0.7*y*Math.abs(y);
+    const mx=PREF_BLK[x.blk]?PREF_BLK[x.blk][1]:5;runs(p,ym).forEach(n=>{if(n>mx)v+=2.5*(n-mx)});
+    if(x.avoid&&x.avoid.length)md.forEach(d=>{if(x.avoid.includes(dow(d))&&isW(get(p.pin,d)))v+=2});
+    const dh=hrs(p)-h0[p.pin];return v+0.04*dh*dh};
+  const free=d=>d>=S.today&&d.slice(0,7)===ym;
+  const mov=(p,d)=>{if(!free(d)||get(p.pin,d)!=='S'||pLockOn(p.pin,ym)||((S.part||{})[p.pin]||{})[d])return false;const w=wishOf(p.pin,d);return !(w&&w.v==='S')};
+  const rec=(p,d)=>free(d)&&H[d]>0&&get(p.pin,d)===''&&!pLockOn(p.pin,ym)&&!offWish(p.pin,d)&&!onVac(p.pin,d)&&!hardNo(p,d);
+  /* tah: směna d jde od A k B, náhradou x od B k A (x může chybět) */
+  const put=(A,B,d,x)=>{set(A.pin,d,'');set(B.pin,d,'S');if(x){set(B.pin,x,'');set(A.pin,x,'S')}};
+  const undo=(A,B,d,x)=>{if(x){set(A.pin,x,'');set(B.pin,x,'S')}set(B.pin,d,'');set(A.pin,d,'S')};
+  const legal=(A,B,d,x)=>{const lm=x&&leadMissing(st,x),l0=leadMissing(st,d);set(A.pin,d,'');if(x)set(B.pin,x,'');
+    let ok=legalAdd(B,d);if(ok){set(B.pin,d,'S');if(x){ok=legalAdd(A,x);if(ok)set(A.pin,x,'S')}if(ok&&((leadMissing(st,d)&&!l0)||(x&&leadMissing(st,x)&&!lm)))ok=false}
+    set(B.pin,d,'');if(x)set(A.pin,x,'');set(A.pin,d,'S');if(x)set(B.pin,x,'S');return ok};
+  let n=0;for(let it=0;it<60;it++){const c0={};ps.forEach(p=>c0[p.pin]=cost(p));const c=[];const seen=new Set();
+    const tryM=(A,B,d)=>{if(!mov(A,d)||!rec(B,d))return;const k=A.pin+'|'+B.pin+'|'+d;if(seen.has(k))return;seen.add(k);
+      for(const x of [null,...md]){if(x&&(x===d||!mov(B,x)||!rec(A,x)))continue;put(A,B,d,x);const dv=cost(A)+cost(B)-c0[A.pin]-c0[B.pin];undo(A,B,d,x);if(dv<-0.5)c.push([dv,A,B,d,x])}};
+    for(const p of ps)for(const [a,b] of pairs){const A=isW(get(p.pin,a));if(A===isW(get(p.pin,b)))continue;const has=A?a:b,mis=A?b:a;
+      for(const q of ps)if(q!==p){tryM(q,p,mis);tryM(p,q,has)}}
+    c.sort((x,y)=>x[0]-y[0]);const m=c.find(([,A,B,d,x])=>legal(A,B,d,x));if(!m)break;put(m[1],m[2],m[3],m[4]);n++}
+  return n}
+/* celý přepočet měsíce (Přeplánovat, Přepočítat návrh, akce, svátky, pravidla): zamčené plány lidí se nemění */
+function withLocks(f){const g=PLG;PLG=1;try{return f()}finally{PLG=g}}
 /* Prodejny, kde lidé běžně pracují celý úvazek doma (nábytek, kuchyně): plán je doplní do fondu. Vladan 22. 12. 2026: POUZE Blansko, Bruntál a Přerov; všude jinde jen potřebné obsazení, zbytek je mínus. Přepínač je u prodejny. */
 const FILL_DEF={blansko:true,bruntal:true,prerov:true};
 const fillHome=st=>S.fill&&st.id in S.fill?S.fill[st.id]:!!FILL_DEF[st.id];
@@ -738,7 +776,7 @@ function fillHomeStore(st,ym){if(leadPlanning(st,ym))return;for(const p of staff
 /* Přepnutí plnění do fondu u jedné prodejny: hned přepočítá její otevřené měsíce podle požadavků; zamčené měsíce, zamčené plány a proběhlé dny se nemění */
 function fillSet(st,on){S.fill=S.fill||{};S.fill[st.id]=!!on;const ms=[];for(const [ym] of MONTHS)if(phase(ym)<3&&S.gen&&S.gen[ym]&&ym>=S.today.slice(0,7)){replanStoreMonth(st,ym);ms.push(ym)}
   const t=`${st.name}: doplňování do fondu ${on?'zapnuto':'vypnuto'}, otevřené měsíce přepočítány`;note('info',t+'.');log(t);S.sim=null;return ms}
-function ensureMonth(ym){if(S.gen&&S.gen[ym])return;S.gen=S.gen||{};S.gen[ym]=1;STORES.forEach(st=>generate(st,ym));fillNetwork(ym);STORES.filter(fillHome).forEach(st=>fillHomeStore(st,ym))}
+function ensureMonth(ym){if(S.gen&&S.gen[ym])return;S.gen=S.gen||{};S.gen[ym]=1;STORES.forEach(st=>generate(st,ym));fillNetwork(ym);STORES.filter(fillHome).forEach(st=>fillHomeStore(st,ym));STORES.forEach(st=>wholeWeekends(st,ym))}
 
 /* ===== Záskok ===== */
 function rankFor(pin,s){
@@ -965,7 +1003,18 @@ function placeVac(req){const p=P[req.pin];const res=vacRanges(req,p).map(([a,b])
     .sort((x,y)=>x.score-y.score||x.from.localeCompare(y.from));
   const pick=[];for(const r of res){if(pick.length>=4)break;if(pick.some(q=>Math.abs(dnum(q.from)-dnum(r.from))<3))continue;pick.push(r)}
   req.opts=pick.map(r=>({from:r.from,to:r.to,vh:r.vh,n:r.vd.length,adds:r.adds,fails:r.fails,soft:r.soft,nolead:r.nolead}));req.pick=0;
+  /* pevný termín, ve kterém prodejce nemá žádnou směnu (má volno): není co krýt, dovolená jde (dřív omylem „nejde“) */
+  if(!pick.length&&req.mode==='fixed'&&!rangeDays(req.from,req.to).some(d=>vacBlock(storeOf(p),d))){const x=simulateVac(p,req.from,req.to);
+    req.opts=[{from:x.from,to:x.to,vh:0,n:0,adds:[],fails:[],soft:[],nolead:[]}];req.status='proposed';return req}
   req.status=!pick.length||pick[0].fails.length?'impossible':'proposed';return req}
+/* „Nejde“ se v otevřených měsících znovu posoudí, když se plán prodejny změní. Jen nejde → čeká na schválení; nic neschvaluje a nic neruší. */
+const VR={};
+function recheckNejde(){let n=0;(S.vac||[]).filter(r=>r.status==='impossible'&&P[r.pin]&&r.to>=S.today).forEach(r=>{const ms=monthsIn(r.from,r.to);if(!ms.length||ms.some(m=>phase(m)!==1||!(S.gen&&S.gen[m])))return;
+  /* stejný termín už má prodejce v jiné platné žádosti */
+  if(S.vac.some(x=>x!==r&&x.pin===r.pin&&(x.status==='approved'||x.status==='proposed')&&x.opts&&x.opts[x.pick]&&overlaps(x.opts[x.pick].from,x.opts[x.pick].to,r.from,r.to)))return;
+  const st=storeOf(P[r.pin]);const sg=JSON.stringify(staffOf(st).map(q=>ms.map(m=>monthDays(m).map(d=>get(q.pin,d)))))+S.vac.map(x=>x.id+x.status).join();if(VR[r.id]===sg)return;VR[r.id]=sg;
+  const t=JSON.parse(JSON.stringify(r));try{placeVacFair(t)}catch(e){console.warn(e);return}if(t.status!=='proposed')return;Object.assign(r,{opts:t.opts,pick:t.pick,status:'proposed',blk:[]});n++;
+  const o=r.opts[r.pick],id='vr'+r.id;if(!S.notes.some(x=>x.id===id))S.notes.unshift({id,t:S.today,lv:'info',txt:`Dovolená ${full(P[r.pin])} ${fmtD(o.from)}${o.to!==o.from?'–'+fmtD(o.to):''} už jde (plán se změnil) – čeká na schválení.`})});return n}
 /* Kdo dřív přijde: čekající dřívější žádosti si termín „rezervují“. Pozdější žádost, která by bez nich šla, je KOLIZE – zůstává v evidenci, neschválená, dá se změnit. */
 const earlierPend=req=>S.vac.filter(x=>x!==req&&x.status==='proposed'&&x.id<req.id&&x.opts&&x.opts[x.pick]);
 function withReserved(req,fn){const ear=earlierPend(req);if(!ear.length)return fn();MONTHS.forEach(([ym])=>ensureMonth(ym));
@@ -1213,8 +1262,7 @@ function wkFeas(st,ym){let need=0;for(const s of monthDays(ym)){const i=dayInfo(
   const nW=new Set(monthDays(ym).filter(isWe).map(monOf)).size;const team=staffOf(st).filter(c=>activeIn(c,ym));
   const cap=team.reduce((t,c)=>{const w=prefOf(c.pin).wk;return t+2*Math.min(w&&w<9?w:nW,nW)},0);return {need,cap}}
 function regenStore(st){const out=[];for(const [ym] of MONTHS){if(phase(ym)!==1||!(S.gen&&S.gen[ym])||ym<S.today.slice(0,7)||leadPlanning(st,ym))continue;
-    staffOf(st).forEach(p=>monthDays(ym).forEach(s=>{if(s>=S.today&&get(p.pin,s)==='S')set(p.pin,s,'');delete (S.moved||{})[p.pin+'|'+s]}));
-    generate(st,ym);if(fillHome(st))fillHomeStore(st,ym);
+    replanStoreMonth(st,ym);
     staffOf(st).forEach(p=>monthDays(ym).forEach(s=>{const w=wishOf(p.pin,s);if(w&&w.kolize&&w.v!=='S'&&get(p.pin,s)!=='S')w.kolize=false}));out.push(ym)}return out}
 function openPref(){const p=P[S.pin],st=storeOf(p),x={...prefOf(p.pin)};$('pane').dataset.pref=JSON.stringify(x);
   const ch=(k,v,l)=>`<button class="opt" data-act="pf" data-k="${k}" data-v="${v}" aria-pressed="${k==='avoid'||k==='no'?(x[k]||[]).includes(+v):String(x[k]??'')===String(v)}">${l}</button>`;
@@ -1233,10 +1281,11 @@ function openPref(){const p=P[S.pin],st=storeOf(p),x={...prefOf(p.pin)};$('pane'
     <div class="pfq"><b>Hodiny</b><div class="row">${ch('hrs','','Podle úvazku')}${ch('hrs','less','Raději méně')}${ch('hrs','more','Raději více (záskoky přednostně)')}</div></div>
     <label class="form" style="display:block">Poznámka pro vedoucí (nepovinné)<input type="text" id="pfNote" value="${esc(x.note||'')}" style="width:100%" placeholder="např. ve středu vozím děti"></label>
     ${rep?`<div class="prev"><b>${monthLabel(ym)} podle aktuálního návrhu:</b><br>${esc(rep.txt)}${fz&&fz.need>fz.cap?`<br><span style="color:var(--warn)">Víkendy: prodejna potřebuje ${fz.need} lidí na víkendové dny, přání týmu pokryjí ${fz.cap}. Zbytek aplikace rozdělí spravedlivě.</span>`:''}</div>`:''}
+    ${MONTHS.filter(([m])=>m>=S.today.slice(0,7)&&phase(m)===1).map(([m])=>wkOver(p,m)).filter(Boolean).map(t=>`<div class="prev" style="border-color:var(--warn)">⚠ ${esc(t)}</div>`).join('')}
     <div class="row"><button class="btn primary" data-act="pfSave">Uložit a sestavit návrh</button><button class="btn" data-act="closeSheet">Zavřít</button></div>
     <small class="muted">Návrh se přepočítá pro celou prodejnu jen v otevřených měsících (fáze Přání). Zamčené měsíce se nemění.</small>`)}
 function prefTableHtml(st,ym){const team=staffOf(st).filter(c=>activeIn(c,ym));const fz=wkFeas(st,ym);const wkY=wkStats(st,MONTHS[0][0]+'-01',MONTHS[MONTHS.length-1][0]+'-31');
-  return `<div class="tblw"><table><thead><tr><th>Kdo</th><th>Jak chce pracovat</th><th>${monthLabel(ym)} – jak to vyšlo</th><th>Víkendy za rok / podíl</th></tr></thead><tbody>${team.map(c=>{const r=prefReport(c,ym);const n=prefOf(c.pin).note;const wy=wkY[c.pin];
+  return `<div class="tblw"><table><thead><tr><th>Kdo</th><th>Jak chce pracovat</th><th>${monthLabel(ym)} – jak to vyšlo</th><th>Víkendové dny za rok / podíl</th></tr></thead><tbody>${team.map(c=>{const r=prefReport(c,ym);const n=prefOf(c.pin).note;const wy=wkY[c.pin];
     return `<tr><td><span class="pchip" style="background:${colorOf(c)}">${esc(short(c))}</span></td><td><small>${esc(prefSummary(c)||'nenastaveno')}${n?`<br><i>${esc(n)}</i>`:''}</small></td><td><small>${hasPref(prefOf(c.pin))?(r.ok?'✓ ':'⚠ '):''}${esc(r.txt)}</small></td><td class="num"><small>${wy?`${wy.w} / ${String(Math.round(wy.exp*10)/10).replace('.',',')}`:''}</small></td></tr>`}).join('')}</tbody></table></div>
     ${fz.need>fz.cap?`<small style="color:var(--warn)">Víkendy ${monthLabel(ym)}: potřeba ${fz.need} lidí na víkendové dny, přání týmu pokryjí ${fz.cap} – aplikace zbytek rozdělí spravedlivě.</small>`:''}`}
 function openNDay(s){const p=P[S.pin],v=get(p.pin,s),hs=wStore(p,v),st=storeOf(p),i=dayInfo(hs,s),w=wishOf(p.pin,s),lk=((S.lek||{})[p.pin]||{})[s];const ph=phase(s.slice(0,7));
@@ -1292,13 +1341,18 @@ function previewAdd(){const el=$('naPrev');if(!el)return;const x=readAdd();const
 function makeAsk(pin,s){const {ok}=rankFor(pin,s);const swapMap={};ok.forEach(x=>{const sw=swapFor(pin,x.pin,s);if(sw)swapMap[x.pin]=sw});ok.sort((a,b)=>(swapMap[a.pin]?0:1)-(swapMap[b.pin]?0:1));
   const r={id:nid(),from:pin,s,ranked:ok.map(x=>x.pin),swapMap,declined:[],status:ok.length?'open':'nobody',created:Date.now(),at:nowTs()};markSent(r,r.ranked);S.req.unshift(r);return r}
 const dWord=n=>n===1?'den':n<5?'dny':'dní';
+/* „Max N víkendů“ z Jak chci pracovat × zadané směny: konkrétní požadavek má přednost, jen upozornit */
+const wkTxt=(st,ym,f)=>wkPairs(st,ym).filter(f).map(([a,b])=>`${+a.slice(8)}.–${+b.slice(8)}.`).join(', ');
+function wkOver(p,ym){const x=prefOf(p.pin);if(!x.wk||x.wk>=9)return '';const st=storeOf(p);const ask=d=>{const w=wishOf(p.pin,d);return !!(w&&w.v==='S')};
+  const k=new Set(monthDays(ym).filter(d=>isWe(d)&&ask(d)).map(monOf));if(k.size<=x.wk)return '';
+  return `Máte nastaveno max ${x.wk} ${x.wk===1?'víkend':'víkendy'} v měsíci, ale směny máte zadané na ${k.size} (${monthLabel(ym)}: ${wkTxt(st,ym,([a,b])=>ask(a)||ask(b))}). Zadaná směna má přednost – jestli chcete víc volna, zrušte požadavek na sobotu i neděli jednoho víkendu.`}
 function commitReq(pin,t,a,b,o){const p=P[pin],st=storeOf(p),msgs=[];const days=rangeDays(a,b);
   {const yms=[...new Set(days.map(d=>d.slice(0,7)))];yms.forEach(ym=>{if(pLockOn(pin,ym)){delete S.pLock[pin+'|'+ym];note('info',`${full(p)}: zámek plánu na ${monthLabel(ym)} zrušen – zadala nový požadavek.`)}})}
   if(t==='S'&&o&&o.with&&/^Domluva/.test(o.why||'')&&P[o.with])return dohodaCreate(p,P[o.with],days,o);
   const rec={id:nid(),pin,t,a,b,why:o.why||'',note:o.note||'',lf:t==='L'&&!o.full?o.lf:'',lt:t==='L'&&!o.full?o.lt:'',at:nowTs(),moved:0,kol:0,ask:0,days:0};
   const inM=s=>MONTHS.some(m=>m[0]===s.slice(0,7));
   if(t==='D'){const r={id:nid(),pin,mode:'fixed',from:a,to:b,unit:'d',len:0,note:o.note||'',created:S.today};placeVacFair(r);r.firstPref=r.opts[0]&&r.opts[0].from;S.vac.unshift(r);rec.vac=r.id;rec.days=days.length;
-    msgs.push(r.status==='proposed'?{lv:'ok',txt:`Dovolená ${fmtD(a)}–${fmtD(b)} jde – prodejna zůstane pokrytá. Schválí ji vedení.`}:r.status==='kolize'?{lv:'warn',txt:`Koliduje s dřívější žádostí (${blkNames(r)}). Přednost má, kdo zadal dřív – žádost zůstane v evidenci jako neschválená.`}:{lv:'bad',txt:'V tomto termínu to nejde (pokrytí prodejny nebo firemní akce). Vedení to uvidí a ozve se.'})}
+    msgs.push(r.status==='proposed'?{lv:'ok',txt:r.opts[r.pick].n?`Dovolená ${fmtD(a)}–${fmtD(b)} jde – prodejna zůstane pokrytá. Schválí ji vedení.`:`Dovolená ${fmtD(a)}–${fmtD(b)} jde – v tomto termínu teď nemáte směnu. Schválí ji vedení.`}:r.status==='kolize'?{lv:'warn',txt:`Koliduje s dřívější žádostí (${blkNames(r)}). Přednost má, kdo zadal dřív – žádost zůstane v evidenci jako neschválená.`}:{lv:'bad',txt:'V tomto termínu to nejde (pokrytí prodejny nebo firemní akce). Vedení to uvidí a ozve se.'})}
   else if(t==='S'&&o.part){S.part=S.part||{};S.part[pin]=S.part[pin]||{};rec.lf=o.lf;rec.lt=o.lt;rec.part=1;
     for(const s of days){if(!inM(s))continue;ensureMonth(s.slice(0,7));
       /* den bez směny: nejdřív běžná „Chci směnu“ na ten den (stejná pravidla), pak zkrácení */
@@ -1339,6 +1393,7 @@ function commitReq(pin,t,a,b,o){const p=P[pin],st=storeOf(p),msgs=[];const days=
         else if(v==='S'&&!isW(cur)){if(/^Musím/.test(o.why||'')){S.wish[pin][s].kolize=true;rec.kol++;msgs.push({lv:'warn',txt:`${fmtD(s)}: plán už je po uzávěrce – „Musím“ jde vedení k rozhodnutí (Přání v kolizi). Dokud nerozhodne, směnu nemáte.`})}else msgs.push({lv:'info',txt:`${fmtD(s)}: plán je už zamčený – když bude potřeba záskok nebo člověk navíc, nabídneme to vám přednostně.`})}
         else{if(v==='X'&&cur==='')set(pin,s,'X');ok++}}}
     if(ok)msgs.unshift({lv:'ok',txt:rec.free?`${ok} ${dWord(ok)} zapsáno, plán prodejny je přepočítaný. Měsíc je otevřený – nic se nikomu nemění natvrdo, srovná se při zamčení.`:`${ok} ${dWord(ok)} bez dopadu na kolegyně.`});if(!rec.days)msgs.push({lv:'info',txt:'V tomto období je prodejna zavřená.'})}
+  if(t==='S')[...new Set(days.filter(d=>isWe(d)&&inM(d)&&phase(d.slice(0,7))===1).map(d=>d.slice(0,7)))].forEach(ym=>{const m=wkOver(p,ym);if(m)msgs.unshift({lv:'warn',txt:m})});
   S.rq=S.rq||[];S.rq.unshift(rec);
   note(rec.kol||rec.ask?'warn':'info',`${full(p)} (${st.name}): ${RQ_L[t]} ${fmtD(a)}${b!==a?'–'+fmtD(b):''}${rec.lf?` ${rec.lf}–${rec.lt}`:''}${o.why?` · ${o.why}`:''}${rec.moved?` · ${rec.moved}× směnu převzala kolegyně${rec.swp?` (${rec.swp}× výměnou)`:''}`:''}${rec.kol?` · ${rec.kol}× kolize`:''}${rec.ask?` · ${rec.ask}× hledá záskok`:''}.`);
   log(`${full(p)}: požadavek ${RQ_L[t]} ${fmtD(a)}${b!==a?'–'+fmtD(b):''}`);return {msgs,rec}}
@@ -1695,7 +1750,7 @@ async function syncPush(){if(!SY.on||!SY.ready||!SY.key)return;const txt=JSON.st
   SY.busy=false}
 const $=id=>document.getElementById(id);
 function render(){
-  autoLock();balanceAll();ensureMonth(S.ym);ensurePeriod(periodOf(S.today));MONTHS.forEach(([ym])=>{if(phase(ym)===1&&S.gen&&S.gen[ym])STORES.forEach(st=>initLeadMonth(st,ym))});
+  autoLock();balanceAll();recheckNejde();ensureMonth(S.ym);ensurePeriod(periodOf(S.today));MONTHS.forEach(([ym])=>{if(phase(ym)===1&&S.gen&&S.gen[ym])STORES.forEach(st=>initLeadMonth(st,ym))});
   $('month').innerHTML=MONTHS.map(([v,l])=>`<option value="${v}"${v===S.ym?' selected':''}>${l}</option>`).join('');
   $('r-ved').setAttribute('aria-pressed',S.role==='vedeni');$('r-pro').setAttribute('aria-pressed',S.role==='prodavac');
   const who=$('who');
@@ -1885,7 +1940,7 @@ function renderStore(st){
     <div class="legend"><span><i class="sw" style="background:var(--ok)"></i>splněno</span><span><i class="sw" style="background:var(--warn)"></i>výjimka / ke kontrole</span><span><i class="sw" style="background:var(--bad)"></i>nepokryto</span><span><i class="sw" style="background:var(--info)"></i>víc lidí než minimum</span><span><i class="sw" style="background:var(--hol)"></i>svátek</span><span>Klikni na den pro úpravu.</span></div>
   </section>
   <div class="two"><div class="wrap" style="gap:16px">
-    <section class="card"><h3>Tým a saldo</h3><div class="tblw"><table><thead><tr><th>Jméno</th><th class="r">Úvazek</th><th class="r">Směny</th><th class="r">Hodiny</th><th class="r">Dovolená</th><th class="r">Nepřít.</th><th class="r">Výpomoc jinde</th><th class="r">Fond měsíce</th><th class="r">Rozdíl měsíce</th><th class="r">Saldo období</th><th class="r">Víkendy</th><th class="r">Svátky</th><th class="r">Převzal / odevzdal</th></tr></thead><tbody>${team}</tbody></table></div>
+    <section class="card"><h3>Tým a saldo</h3><div class="tblw"><table><thead><tr><th>Jméno</th><th class="r">Úvazek</th><th class="r">Směny</th><th class="r">Hodiny</th><th class="r">Dovolená</th><th class="r">Nepřít.</th><th class="r">Výpomoc jinde</th><th class="r">Fond měsíce</th><th class="r">Rozdíl měsíce</th><th class="r">Saldo období</th><th class="r">Víkendové dny</th><th class="r">Svátky</th><th class="r">Převzal / odevzdal</th></tr></thead><tbody>${team}</tbody></table></div>
       <small>Saldo období = projekce na konec vyrovnávacího období ${per.label} podle plánu. Mínus je povolený, vyrovnává se záskoky, akcemi a výpomocemi.</small></section>
     <section class="card"><h3>Upozornění</h3>${is.length?`<ul class="issues">${is.slice(0,40).map(x=>`<li><span class="dot ${x.lv}"></span><span>${esc(x.txt)}</span></li>`).join('')}</ul>`:'<p class="empty">Plán splňuje všechna pravidla.</p>'}</section>
   </div><div class="wrap" style="gap:16px">
@@ -1955,9 +2010,10 @@ function renderSaldo(){const per=curPer();ensurePeriod(per);const ym=S.today.sli
     <div class="tblw"><table><thead><tr><th>Jméno</th><th class="r">Úvazek</th><th class="r">Fond období</th><th class="r">Naplánováno</th><th class="r">Dovolená</th><th class="r">Nepřít.</th><th class="r">Přesčas</th><th class="r">K dnešku</th><th class="r">Konec dle plánu</th><th class="r">Odhad s dovolenými</th><th>Stav</th></tr></thead><tbody>${rows}</tbody></table></div>
     <small>„Využít mínus“ přidá směny od data za 2 týdny (rozvrh se oznamuje 14 dní předem): nejdřív dny pod minimem a akce nebo extra práce (zadáš je u prodejny), pak soboty a pátky, výpomoc v okolí, kde chybí lidé. Nejvýš 2 směny navíc týdně, s hlídáním odpočinků. U DESIGNů je mínus z velké části daný rytmem dvojice – jde ho využít druhým člověkem v silné dny, výpomocí, nebo jiným rytmem (nastavení u prodejny).</small></section>`}
 
-function replanAll(fromYm){for(const [ym] of MONTHS){if(phase(ym)>=3||!(S.gen&&S.gen[ym])||(fromYm&&ym<fromYm))continue;
+function replanAll(fromYm){return withLocks(()=>replanAll0(fromYm))}
+function replanAll0(fromYm){for(const [ym] of MONTHS){if(phase(ym)>=3||!(S.gen&&S.gen[ym])||(fromYm&&ym<fromYm))continue;
     const keep=st=>leadPlanning(st,ym)&&S.leadInit&&S.leadInit[st.id+'|'+ym];
-    PEOPLE.forEach(p=>{if(keep(storeOf(p))||isDpp(p))return;monthDays(ym).forEach(s=>{if(isW(get(p.pin,s)))set(p.pin,s,'')})});STORES.forEach(st=>{if(!keep(st))generate(st,ym)});fillNetwork(ym);STORES.filter(fillHome).forEach(st=>fillHomeStore(st,ym))}}
+    PEOPLE.forEach(p=>{if(keep(storeOf(p))||isDpp(p)||pLockOn(p.pin,ym))return;monthDays(ym).forEach(s=>{if(isW(get(p.pin,s)))set(p.pin,s,'')})});STORES.forEach(st=>{if(!keep(st))generate(st,ym)});fillNetwork(ym);STORES.filter(fillHome).forEach(st=>fillHomeStore(st,ym));STORES.forEach(st=>{if(!keep(st))wholeWeekends(st,ym)})}}
 /* Přepočítat návrh: otevřené měsíce (fáze Přání a Kontrola) znovu sestaví podle aktuálních pravidel, preferencí a požadavků.
    Zachová: požadavky, dovolené, nepřítomnosti, „nemůžu“, preference, počáteční stavy a dny, které už proběhly. Zamčené měsíce se nemění. */
 /* vymazání prodejny pro nové zkoušení: požadavky, spory, oznámení, výměny, záskoky a plán od data D0; schválené dovolené zůstávají */
@@ -1978,12 +2034,13 @@ function resetStore(stId,D0,o){o=o||{};const st=SB[stId];if(!st)return;const ps=
     if(S.gen&&S.gen[ym]){generate(st,ym);if(fillHome(st))fillHomeStore(st,ym);monthDays(ym).forEach(d=>trimOver(st,d))}}
   (S.notes=S.notes||[]).unshift({id:nid(),t:S.today,lv:'info',txt:`${st.name}: požadavky, spory a výměny od ${fmtD(D0)} vymazány${o.vac?', i dovolené':''}${o.pref?', nastavení „Jak chci pracovat“ vynulováno':''}, plán sestaven znovu – můžete zadávat nanovo.${o.vac?'':' Schválené dovolené zůstaly.'}`});
   log(`vymazal ${st.name} od ${fmtD(D0)} pro nové zkoušení`);SV++}
-function replanKeep(){const out=[];const t0=S.today;
+function replanKeep(){return withLocks(replanKeep0)}
+function replanKeep0(){const out=[];const t0=S.today;
   for(const [ym] of MONTHS){if(phase(ym)>=3||!(S.gen&&S.gen[ym])||ym<t0.slice(0,7))continue;
     const keep=st=>leadPlanning(st,ym)&&S.leadInit&&S.leadInit[st.id+'|'+ym];
-    PEOPLE.forEach(p=>{if(keep(storeOf(p))||isDpp(p))return;monthDays(ym).forEach(s=>{if(s>=t0&&isW(get(p.pin,s))&&!(wishOf(p.pin,s)&&wishOf(p.pin,s).v==='S'&&get(p.pin,s)==='S'))set(p.pin,s,'');if(s>=t0)delete (S.moved||{})[p.pin+'|'+s]})});
+    PEOPLE.forEach(p=>{if(keep(storeOf(p))||isDpp(p)||pLockOn(p.pin,ym))return;monthDays(ym).forEach(s=>{if(s>=t0&&isW(get(p.pin,s))&&!(wishOf(p.pin,s)&&wishOf(p.pin,s).v==='S'&&get(p.pin,s)==='S'))set(p.pin,s,'');if(s>=t0)delete (S.moved||{})[p.pin+'|'+s]})});
     STORES.forEach(st=>{if(!keep(st))generate(st,ym)});fillNetwork(ym);STORES.filter(fillHome).forEach(st=>fillHomeStore(st,ym));
-    STORES.forEach(st=>{if(!keep(st))monthDays(ym).forEach(d=>trimOver(st,d))});
+    STORES.forEach(st=>{if(!keep(st)){monthDays(ym).forEach(d=>trimOver(st,d));wholeWeekends(st,ym)}});
     PEOPLE.filter(p=>!isDpp(p)).forEach(p=>monthDays(ym).forEach(s=>{const w=wishOf(p.pin,s);if(w&&w.kolize&&w.v!=='S'&&get(p.pin,s)!=='S')w.kolize=false}));out.push(ym)}
   fixWishFlags();SV++;return out}
 /* --- Vedení: pravidla (zákon a firma) a svátky – měnitelné bez programátora --- */
@@ -2063,8 +2120,9 @@ function renderNetAkce(){const list=netAkce().slice().sort((x,y)=>x.from.localeC
       <button class="btn primary">Přidat akci</button></form>
     ${list.length?`<div class="tblw"><table><thead><tr><th>Akce</th><th>Termín</th><th>Prodejny</th><th>Na směně</th><th>Dovolená</th><th>Kolize</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="empty">Zatím žádná firemní akce.</p>'}
     <small>Akci jen pro jednu prodejnu (výprodej, extra práce) zadáš dál u prodejny.</small></section>`}
-function replanMonths(from,to){monthsIn(from,to).forEach(ym=>{if(phase(ym)>=3)return;if(!(S.gen&&S.gen[ym])){ensureMonth(ym);return}
-  PEOPLE.filter(p=>!isDpp(p)).forEach(p=>monthDays(ym).forEach(s=>{if(isW(get(p.pin,s)))set(p.pin,s,'')}));STORES.forEach(st=>generate(st,ym));fillNetwork(ym);STORES.filter(fillHome).forEach(st=>fillHomeStore(st,ym))})}
+function replanMonths(from,to){return withLocks(()=>replanMonths0(from,to))}
+function replanMonths0(from,to){monthsIn(from,to).forEach(ym=>{if(phase(ym)>=3)return;if(!(S.gen&&S.gen[ym])){ensureMonth(ym);return}
+  PEOPLE.filter(p=>!isDpp(p)&&!pLockOn(p.pin,ym)).forEach(p=>monthDays(ym).forEach(s=>{if(isW(get(p.pin,s)))set(p.pin,s,'')}));STORES.forEach(st=>generate(st,ym));fillNetwork(ym);STORES.filter(fillHome).forEach(st=>fillHomeStore(st,ym));STORES.forEach(st=>wholeWeekends(st,ym))})}
 function afterAkce(a,verb){const kon=akceConflicts(a);if(!a.tent)replanMonths(a.from,a.to);S.sim=null;
   if(kon.length)note('warn',`${a.name}: v termínu jsou už schválené dovolené (${kon.map(r=>full(P[r.pin])).join(', ')}). Aplikace je nerušila – rozhodni s lidmi.`);
   log(`${verb} firemní akci ${a.name} ${fmtD(a.from)}–${fmtD(a.to)}${a.tent?' (předběžně)':''}`);
@@ -2320,7 +2378,7 @@ function replanStoreMonth(st,ym){if(!(S.gen&&S.gen[ym])||phase(ym)>=3)return;con
   if(leadPlanning(st,ym)&&S.leadInit&&S.leadInit[st.id+'|'+ym])return;
   monthDays(ym).forEach(d=>{if(d<t0)return;ps.forEach(p=>{if(pLockOn(p.pin,ym))return;const v=get(p.pin,d),w=wishOf(p.pin,d);if(v==='S'&&!(w&&w.v==='S'))set(p.pin,d,'');delete (S.moved||{})[p.pin+'|'+d]})});
   const kv=(S.kVar||{})[st.id+'|'+ym];const kv0=KV;if(kv&&!KV)KV=kvMake(kv);
-  const plg0=PLG;PLG=1;try{generate(st,ym);if(fillHome(st))fillHomeStore(st,ym);monthDays(ym).forEach(d=>trimOver(st,d))}finally{KV=kv0;PLG=plg0}SV++}
+  const plg0=PLG;PLG=1;try{generate(st,ym);if(fillHome(st))fillHomeStore(st,ym);monthDays(ym).forEach(d=>trimOver(st,d));wholeWeekends(st,ym)}finally{KV=kv0;PLG=plg0}SV++}
 const kvMake=v=>({seed:v.seed||0,force:v.mode>=2,hard:v.mode>=3,off:new Set(v.mode>=1?(v.off||[]):[])});
 function settleFree(ym){let n=0;const plg0=PLG;PLG=1;try{STORES.forEach(st=>{monthDays(ym).forEach(d=>{const i=dayInfo(st,d);if(!i.open)return;
     /* pod nutným obsazením: ustoupí nenutné „Chci volno“ – víc vyhovění v měsíci, později zadané */
@@ -2714,7 +2772,7 @@ function openDay(s){
   const st=SB[S.store],i=dayInfo(st,s),ph=phase(S.ym),locked=ph===3||(S.lock[S.ym]&&S.lock[S.ym][st.id]);
   const helpers=coverage(st,s).filter(p=>p.store!==st.id).map(p=>`<span class="chip warn">výpomoc: ${esc(full(p))} (${esc(storeOf(p).name)})</span>`).join('');
   const rows=staffOf(st).map(p=>{const v=get(p.pin,s);const d=planned(p,S.ym).total-fond(p,S.ym);const legal=isW(v)||legalAdd(p,s);const w=wishOf(p.pin,s);const wl=w?` · přání: ${WISH_L[w.v]} (${fmtTs(w.at)})${w.kolize?' – v kolizi':''}${(w.v==='S')!==(v==='S'||isW(v))?' · <b>plán se liší</b>':''}`:'';
-    return `<div class="prow"><div><b>${esc(full(p))}</b><br><small>fond ${sgnH(d)} · víkendy ${weekendsIn(p,S.ym)}${wl}${v.startsWith('V:')?` · vypomáhá v ${esc(SB[v.slice(2)].name)}`:''}${!legal?' · <span style="color:var(--bad)">porušil(a) by odpočinek</span>':''}</small></div>
+    return `<div class="prow"><div><b>${esc(full(p))}</b><br><small>fond ${sgnH(d)} · víkendové dny ${weekendsIn(p,S.ym)}${wl}${v.startsWith('V:')?` · vypomáhá v ${esc(SB[v.slice(2)].name)}`:''}${!legal?' · <span style="color:var(--bad)">porušil(a) by odpočinek</span>':''}</small></div>
       <div class="acts">${[['S','s','Směna'],['','v','Volno'],['D','d','Dovolená']].map(([val,c,l])=>`<button class="opt ${c}" data-act="vedSet" data-pin="${p.pin}" data-v="${val}" data-s="${s}" aria-pressed="${v===val||(val===''&&v==='X')}">${l}</button>`).join('')}</div></div>`}).join('');
   $('pane').className='pane',$('pane').innerHTML=`<div class="row between"><h3>${fmtD(s)} · ${esc(st.name)}</h3><button class="btn sm" data-act="closeSheet">Zavřít</button></div>
     <div class="row"><span class="chip">${i.from}–${i.to} · ${fmtH(i.h)}</span><span class="chip ${coverage(st,s).length<i.exc?'bad':coverage(st,s).length<i.min?'warn':'ok'}">${coverage(st,s).length} z ${i.min} lidí</span>${i.holOpen?`<span class="chip hol">${esc(i.hol[0])} · +100 %</span>`:''}${i.akce.map(a=>`<span class="chip acc">${esc(a.name)}</span>`).join('')}${helpers}</div>
@@ -2762,7 +2820,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.act==='regen'&&freeOpen(S.ym)){const st=SB[S.store];for(const [ym] of MONTHS)if(phase(ym)<3&&S.gen&&S.gen[ym]&&ym>=S.ym)replanStoreMonth(st,ym);
     if(a==='fillT'){b.dataset.act='fillT';note('info',`${st.name}: doplňování do fondu ${fillHome(st)?'zapnuto':'vypnuto'}, plán přepočítán.`);S.audit.unshift({t:new Date().toISOString(),who:'vedení',txt:`${st.name}: doplňování do fondu ${fillHome(st)?'zapnuto':'vypnuto'}`})}
     save();render();toast(`${st.name}: plán přepočítán podle požadavků (doplňování do fondu: ${fillHome(st)?'ano':'ne'})`);return}
-  if(b.dataset.act==='regen'){const st=SB[S.store];PEOPLE.filter(p=>!isDpp(p)).forEach(p=>monthDays(S.ym).forEach(s=>{const v=get(p.pin,s);if((p.store===st.id&&isW(v))||v==='V:'+st.id)set(p.pin,s,'')}));generate(st,S.ym);fillNetwork(S.ym);if(fillHome(st))fillHomeStore(st,S.ym);if(a==='fillT')b.dataset.act='fillT';render();toast('Systém navrhl plán znovu (dovolené a nepřítomnosti zůstaly)');return}
+  if(b.dataset.act==='regen'){const st=SB[S.store];withLocks(()=>{PEOPLE.filter(p=>!isDpp(p)&&!pLockOn(p.pin,S.ym)).forEach(p=>monthDays(S.ym).forEach(s=>{const v=get(p.pin,s);if((p.store===st.id&&isW(v))||v==='V:'+st.id)set(p.pin,s,'')}));generate(st,S.ym);fillNetwork(S.ym);if(fillHome(st))fillHomeStore(st,S.ym);wholeWeekends(st,S.ym)});if(a==='fillT')b.dataset.act='fillT';render();toast('Systém navrhl plán znovu (dovolené a nepřítomnosti zůstaly)');return}
   if(a==='absence'){openAbsence(b.dataset.s);return}
   if(a==='absEdit'){openAbsEdit(b.dataset.s);return}
   if(a==='absBack'||a==='absChange'){const s=b.dataset.s;const to=a==='absBack'?addDays(s,-1):($('absTo2').value||s);const r=changeAbsence(S.pin,s,to);$('sheet').hidden=true;render();
@@ -2856,7 +2914,7 @@ document.addEventListener('click',e=>{
     S.storesAdd=(S.storesAdd||[]).filter(x=>x.id!==id);if(S.cfg)delete S.cfg[id];applyStores();SV++;log(`odebral prodejnu ${st.name}`);save();render();toast('Prodejna odebrána');return}
   if(a==='cfgApply'){replanAll();log('změnil nastavení prodejen a přeplánoval nezamčené měsíce');S.sim=null;render();toast('Uloženo, nezamčené měsíce přeplánovány');return}
   if(a==='rhy'){const st=SB[S.store];S.rhythm=S.rhythm||{};if(rhyId(st)===b.dataset.v)return;S.rhythm[st.id]=b.dataset.v;let k=0;
-    for(const [ym] of MONTHS){if(ym<S.ym||phase(ym)>=3||!(S.gen&&S.gen[ym]))continue;PEOPLE.filter(p=>!isDpp(p)).forEach(p=>monthDays(ym).forEach(s=>{const v=get(p.pin,s);if((p.store===st.id&&isW(v))||v==='V:'+st.id)set(p.pin,s,'')}));generate(st,ym);fillNetwork(ym);k++}
+    for(const [ym] of MONTHS){if(ym<S.ym||phase(ym)>=3||!(S.gen&&S.gen[ym]))continue;withLocks(()=>{PEOPLE.filter(p=>!isDpp(p)&&!pLockOn(p.pin,ym)).forEach(p=>monthDays(ym).forEach(s=>{const v=get(p.pin,s);if((p.store===st.id&&isW(v))||v==='V:'+st.id)set(p.pin,s,'')}));generate(st,ym);fillNetwork(ym);wholeWeekends(st,ym)});k++}
     log(`${st.name}: rytmus dvojice ${b.dataset.v}`);render();toast(`Rytmus ${b.dataset.v}, přeplánováno ${k} měsíců`);return}
   if(a==='forgiveT'){S.forgive=S.forgive===false;log(`odpouštění mínusu: ${S.forgive?'zapnuto':'vypnuto'}`);render();return}
   if(a==='simRun'){const rate=(+$('simRate').value||0)/100,len=+$('simLen').value||5,mode=$('simMode').value,use=$('simUse').checked;toast('Simuluji…');setTimeout(()=>{const t0=Date.now();runSim(curPer(),rate,len,mode,use);render();toast(`Simulace hotová (${Math.round((Date.now()-t0)/100)/10} s)`)},30);return}
@@ -2931,7 +2989,7 @@ document.addEventListener('click',e=>{
   if(a==='pfSave'){const p=P[S.pin],st=storeOf(p);const x=JSON.parse($('pane').dataset.pref||'{}');x.note=(($('pfNote')||{}).value||'').trim();x.noFrom=($('pfNoFrom')||{}).value||'';x.noTo=($('pfNoTo')||{}).value||'';x.noWhy=(($('pfNoWhy')||{}).value||'').trim();
     if(x.no&&x.no.length&&!x.noWhy){toast('U dnů, kdy nemůžete, napište důvod');$('pfNoWhy').focus();return}if(x.noFrom&&x.noTo&&x.noTo<x.noFrom){toast('Datum „Do“ je před „Od“');return}x.at=nowTs();
     S.pref=S.pref||{};S.pref[p.pin]=x;const ms=regenStore(st);note('info',`${full(p)} nastavila „Jak chci pracovat“: ${prefSummary(p)||'nezáleží'}${ms.length?` – návrh ${st.name} přepočítán (${ms.map(m=>monthLabel(m)).join(', ')})`:''}.`);
-    log(`${full(p)}: preference ${prefSummary(p)}`);render();openPref();toast(ms.length?`Uloženo. Návrh na ${monthLabel(ms[0])} je přepočítaný podle preferencí.`:'Uloženo. Uplatní se v dalším otevřeném měsíci.');return}
+    log(`${full(p)}: preference ${prefSummary(p)}`);render();openPref();{const w=ms.map(m=>wkOver(p,m)).find(Boolean);if(w){toast('Uloženo. '+w);return}}toast(ms.length?`Uloženo. Návrh na ${monthLabel(ms[0])} je přepočítaný podle preferencí.`:'Uloženo. Uplatní se v dalším otevřeném měsíci.');return}
   if(a==='nDay'){if(S.paint&&S.role!=='vedeni'){paintDay(b.dataset.s);return}openNDay(b.dataset.s);return}
   if(a==='nAdd'){openAdd(b.dataset.s||'');return}
   if(a==='nType'){openAddForm(b.dataset.t);return}

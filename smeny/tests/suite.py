@@ -106,4 +106,26 @@ PLK="""(()=>{const ym='2027-01';const st=SB.opava;const A=393;const before=month
  const d=monthDays(ym).find(d=>d>'2027-01-10'&&get(A,d)==='S');commitReq(A,'V',d,d,{why:'Rodina'});return pLockOn(A,ym)?'FAIL vlastní požadavek neodemkl':'ok'})()"""
 run('Zamčený plán jednotlivce: přepočty ho nemění',[('plk',PLK)],clock=(2026,12,11,11))
 
+VIK="""(()=>{const yms=['2027-01','2027-02','2027-03','2027-04'];yms.forEach(ensureMonth);const st=SB.opava,ps=staffOf(st);
+ commitReq(393,'X','2027-02-07','2027-02-07',{why:'Rodina'});commitReq(95,'S','2027-02-13','2027-02-13',{why:'Musím (nutné)'});commitReq(95,'V','2027-02-14','2027-02-14',{why:'Rodina'});
+ const w=wholeWeekends;const st0=m=>{const o={pod:0,lead:0,rest:0};monthDays(m).forEach(d=>{if(!dayInfo(st,d).open)return;if(coverage(st,d).length<dayInfo(st,d).exc)o.pod++;if(coverage(st,d).length>dayInfo(st,d).min)o.pod+=100;if(leadMissing(st,d))o.lead++});ps.forEach(p=>o.rest+=restIssues(p,m).length);return JSON.stringify(o)};
+ wholeWeekends=()=>0;yms.forEach(m=>replanStoreMonth(st,m));const h=()=>yms.reduce((a,m)=>a+ps.reduce((b,p)=>b+halfWeekends(p,m).length,0),0);const a=h(),c0=yms.map(st0).join();wholeWeekends=w;yms.forEach(m=>replanStoreMonth(st,m));const b=h(),c1=yms.map(st0).join();
+ if(a<10)return 'FAIL test nic netestuje '+a;if(b>2)return 'FAIL půlených víkendů '+a+' → '+b;if(c0!==c1)return 'FAIL obsazení/vedoucí/odpočinek '+c0+' / '+c1;
+ if(get(393,'2027-02-07')==='S')return 'FAIL Nemůžu porušeno';if(get(95,'2027-02-13')!=='S'||get(95,'2027-02-14')==='S')return 'FAIL požadavky na půl víkendu nedodrženy';
+ const p1=JSON.stringify(S.plan);yms.forEach(m=>replanStoreMonth(st,m));return JSON.stringify(S.plan)===p1?'ok':'FAIL přepočet není stálý'})()"""
+run('v117: víkendy vcelku, obsazení, odpočinky a požadavky drží',[('vik',VIK)],clock=(2026,12,11,11))
+LK2="""(()=>{const ym='2027-01',A=393,st=SB.opava;STORES.forEach(x=>replanStoreMonth(x,ym));pLockSet(A,ym,true);const f=()=>monthDays(ym).map(d=>get(A,d)).join();const a=f();
+ staffOf(st).filter(p=>p.pin!==A).forEach((p,i)=>{const d=monthDays(ym).filter(d=>d>'2027-01-05'&&get(p.pin,d)==='S')[i];commitReq(p.pin,'X',d,d,{why:'Zdraví'})});
+ for(const [n,fn] of [['Přeplánovat',()=>replanAll()],['Přepočítat návrh',()=>replanKeep()],['akce',()=>replanMonths(ym+'-05',ym+'-20')],['Jak chci pracovat',()=>regenStore(st)]]){fn();if(f()!==a)return 'FAIL '+n+' změnil zamčený plán'}return PLG===0?'ok':'FAIL PLG'})()"""
+run('v117: hromadné přeplánování nemění zamčený plán',[('lk',LK2)],clock=(2026,12,11,11))
+WKO="""(()=>{const p=P[286];S.pref[286]={wk:2,blk:''};const m=d=>commitReq(286,'S',d,d,{why:'Rád/a bych'}).msgs.some(x=>/max 2 víkendy/.test(x.txt));
+ if(m('2027-02-06')||m('2027-02-07')||m('2027-02-13'))return 'FAIL upozorňuje moc brzy';if(!m('2027-02-20'))return 'FAIL neupozornilo na třetí víkend';if(m('2027-02-24'))return 'FAIL upozorňuje u všedního dne';
+ S.role='prodavac';S.pin=286;openPref();return /zadané na 3/.test($('sheet').textContent)?'ok':'FAIL chybí v Jak chci pracovat'})()"""
+run('v117: upozornění na víkend navíc',[('wko',WKO)],clock=(2026,12,11,11))
+VRE="""(()=>{const ym='2027-02';ensureMonth(ym);const A=95;const off=monthDays(ym).find(d=>dow(d)>0&&dow(d)<6&&d>'2027-02-08'&&get(A,d)==='');const r=commitReq(A,'D',off,off,{});const v=S.vac.find(x=>x.id===r.rec.vac);
+ if(v.status!=='proposed')return 'FAIL volný den = '+v.status;cancelRq(r.rec);
+ const d2=monthDays(ym).find(d=>dow(d)>0&&dow(d)<6&&d>'2027-02-10'&&get(A,d)==='S');const x={id:nid(),pin:A,mode:'fixed',from:d2,to:d2,unit:'d',len:0,note:'',created:S.today,status:'impossible',opts:[],pick:0};S.vac.unshift(x);recheckNejde();if(x.status!=='proposed')return 'FAIL nepřehodnoceno '+x.status;
+ if(!S.notes.some(n=>n.id==='vr'+x.id))return 'FAIL oznámení';x.status='cancelled';
+ S.netAkce=[{id:nid(),name:'Akce',from:'2027-02-15',to:'2027-02-28',stores:'all',noVac:true,mode:'plus',tent:true}];const y={id:nid(),pin:A,mode:'fixed',from:'2027-02-22',to:'2027-02-24',unit:'d',len:0,note:'',created:S.today,status:'impossible',opts:[],pick:0};S.vac.unshift(y);recheckNejde();return y.status==='impossible'?'ok':'FAIL dovolená v akci prošla'})()"""
+run('v117: dovolená „nejde“ se přehodnotí',[('vre',VRE)],clock=(2026,12,11,11))
 print(f'\n{fails} selhalo')
