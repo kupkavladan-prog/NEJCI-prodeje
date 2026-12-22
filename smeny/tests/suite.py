@@ -58,4 +58,12 @@ run('Volný režim: 2× volno v Opavě → bez sporu, den svítí, zamčení sro
 run('Volný režim: Chci směnu nad plán zůstane i po přepočtu',[('over',OVER)])
 run('Plnění do fondu všude kromě Opavy',[('fond',FOND)])
 
+KOMP="""(()=>{const ym='2027-02';ensureMonth(ym);const st=SB.opava;const d='2027-02-11';
+ commitReq(286,'V',d,d,{why:'Rodina'});commitReq(393,'V',d,d,{why:'Rodina'});commitReq(9,'X',d,d,{why:'Zdraví'});commitReq(95,'X',d,d,{why:'Zdraví'});
+ const e0=kEval(st,ym);const k=kSearch(st,ym,1);const ok=k.list.find(v=>v.e.under<e0.under);if(e0.under&&!ok)return 'FAIL žádná lepší varianta';if(!ok)return 'ok (nic nechybělo)';
+ if(ok.yl.some(y=>[9,95].includes(y.pin)))return 'FAIL ustoupil nutný požadavek';
+ S.ym=ym;kUse('opava',ym,k.list.indexOf(ok));if(kEval(st,ym).under>ok.e.under)return 'FAIL varianta se nepoužila';
+ commitReq(258,'S','2027-02-20','2027-02-20',{why:'Rád/a bych'});if(!S.kVar['opava|'+ym])return 'FAIL varianta zmizela';kOff('opava',ym);return S.kVar['opava|'+ym]?'FAIL nezrušeno':'ok'})()"""
+run('Kompromis: varianta, použití, zrušení',[('komp',KOMP)])
+
 print(f'\n{fails} selhalo')
