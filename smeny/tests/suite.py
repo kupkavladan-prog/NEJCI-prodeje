@@ -83,4 +83,11 @@ RST="""(()=>{const ym='2027-01';const st=SB.opava;const ps=staffOf(st);S.pref=S.
  if(monthDays(ym).some(d=>get(399,d)==='S'&&dow(d)===1))return 'FAIL nastavení pondělí nedodrženo';return 'ok'})()"""
 run('Reset prodejny: plán znovu, požadavky a nastavení zůstanou',[('rst',RST)],clock=(2026,12,11,11))
 
+PLK="""(()=>{const ym='2027-01';const st=SB.opava;const A=393;const before=monthDays(ym).map(d=>get(A,d)).join(',');pLockSet(A,ym,true);
+ const others=staffOf(st).filter(p=>p.pin!==A);monthDays(ym).filter(d=>d>'2027-01-04'&&dayInfo(st,d).open).slice(0,8).forEach((d,i)=>{const q=others[i%others.length];if(get(q.pin,d)==='S')commitReq(q.pin,'X',d,d,{why:'Zdraví'})});
+ STORES.forEach(x=>replanStoreMonth(x,ym));if(monthDays(ym).map(d=>get(A,d)).join(',')!==before)return 'FAIL zamčený plán se změnil';
+ storeResetPlan('opava',ym);if(monthDays(ym).map(d=>get(A,d)).join(',')!==before)return 'FAIL reset změnil zamčený plán';
+ const d=monthDays(ym).find(d=>d>'2027-01-10'&&get(A,d)==='S');commitReq(A,'V',d,d,{why:'Rodina'});return pLockOn(A,ym)?'FAIL vlastní požadavek neodemkl':'ok'})()"""
+run('Zamčený plán jednotlivce: přepočty ho nemění',[('plk',PLK)],clock=(2026,12,11,11))
+
 print(f'\n{fails} selhalo')
