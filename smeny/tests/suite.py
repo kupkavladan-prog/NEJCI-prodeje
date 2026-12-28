@@ -153,4 +153,9 @@ LST="""(()=>{const go=(role,pin)=>{S.role=role;if(pin)S.pin=pin;$('sheet').hidde
  const X=staffOf(SB.opava)[1].pin;commitReq(X,'X','2027-02-10','2027-02-10',{why:'Zdraví'});if(lastState(P[X]).k!==1)return 'FAIL stopa požadavku';
  S.role='prodavac';S.pin=G;render();openDrw();return /Vedení vidí/.test($('drw').textContent)&&!/Kdo byl v aplikaci/.test($('app').textContent)?'ok':'FAIL prodejce'})()"""
 run('v119: naposledy v aplikaci',[('last',LST)],clock=(2026,12,21,11))
+FUT="""(()=>{const B=staffOf(SB.bruntal)[0].pin;commitReq(95,'X','2027-02-03','2027-02-03',{why:'a'});const g=S.rq[0].at;S.autoToday=false;S.today='2027-01-04';commitReq(B,'X','2027-02-10','2027-02-10',{why:'b'});const r=S.rq.find(x=>x.pin===B);if(r.at.slice(0,10)!=='2027-01-04')return 'FAIL test nic netestuje';S.last={[B]:{at:r.at}};
+ localStorage.setItem('nejci_smeny_sync_force','1');delete S.mig120;migrate();localStorage.removeItem('nejci_smeny_sync_force');if(!S.autoToday||S.today!==realToday())return 'FAIL datum není skutečné';
+ if(r.at!==g||!r.atFix)return 'FAIL čas požadavku '+r.at+' / '+g;if(wishOf(B,'2027-02-10').at!==g||get(B,'2027-02-10')!=='X')return 'FAIL požadavek';if(S.last[B].at)return 'FAIL naposledy';if(lastState(P[B]).k!==1)return 'FAIL stopa';
+ commitReq(B,'X','2027-02-11','2027-02-11',{why:'c'});return S.rq[0].at.slice(0,10)===realToday()?'ok':'FAIL nový čas'})()"""
+run('v120: společná verze má vždy skutečné datum, budoucí časy opraveny',[('fut',FUT)],clock=(2026,12,21,11))
 print(f'\n{fails} selhalo')

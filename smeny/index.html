@@ -510,10 +510,13 @@ function fresh(){return {role:'prodavac',roleV2:1,ym:'2027-01',pin:446,store:nul
 function load(){try{const t=localStorage.getItem(KEY);if(t){S=JSON.parse(t);buildPeople();applyRules();migrate();return}}catch(e){}S=fresh();buildPeople();applyRules();migrate()}
 const BOOL_RULES=['vacGross','autoLock','balSick','freeOpen'];
 /* „Dnes“ = skutečné datum (lze přepsat v Testovacím ovládání). Uzávěrka ledna 2027: zamčení 9. 12. 2026 (požadavky do 8. 12.). */
+const sharedHost=()=>{try{return /github\.io$/i.test(location.hostname)||!!localStorage.getItem('nejci_smeny_sync_force')}catch(e){return false}};
+const syncToday=()=>{if(sharedHost())S.autoToday=true;if(S.autoToday){const t=realToday();S.today=t<'2026-12-01'?'2026-12-01':t>'2027-12-31'?'2027-12-31':t}};
 function realToday(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function migrate(){if(!S.mig80&&S.gen&&SB.opavaku){S.mig80=1;try{for(const [ym] of MONTHS){if(!S.gen[ym]||ym<S.today.slice(0,7))continue;const st=SB.opavaku;if(phase(ym)===1){generate(st,ym);if(fillHome(st))fillHomeStore(st,ym)}}}catch(e){}}
   if(S.lockAt&&!S.mig79){S.mig79=1;S.lockAt['2027-01']='2026-12-16';if((S.phase||{})['2027-01']===3){const L=(S.lock||{})['2027-01']||{};if(Object.values(L).every(x=>/automaticky/.test(x.by||''))){S.phase['2027-01']=1;delete S.lock['2027-01']}}}
   if(S.autoToday===undefined)S.autoToday=true;if(!S.lockAt){S.lockAt={'2027-01':'2026-12-22'};S.mig79=1}if(!S.bal)S.bal=[];if(!S.balNo)S.balNo={};if(!S.balTrig)S.balTrig={};
+  if(sharedHost())S.autoToday=true;/* společná verze: vždy skutečné datum (simulované „Dnes“ zapisovalo budoucí časy) */
   if(S.autoToday){const t=realToday();S.today=t<'2026-12-01'?'2026-12-01':t>'2027-12-31'?'2027-12-31':t}
   /* nová verze s přísnější kontrolou odpočinku a ubíráním lidí navíc: otevřené měsíce jednou přepočítat samy (požadavky zůstávají) */
   /* 14. 1. ČB: po zkouškách s cizími dovolenými zůstaly ve směně obě – původně byl den Bednářové */
@@ -540,6 +543,13 @@ function migrate(){if(!S.mig80&&S.gen&&SB.opavaku){S.mig80=1;try{for(const [ym] 
     try{for(const [ym] of MONTHS)if(phase(ym)===1&&S.gen&&S.gen[ym])was.forEach(st=>replanStoreMonth(st,ym))}catch(e){console.warn(e)}
     if(was.length){(S.notes=S.notes||[]).unshift({id:nid(),t:S.today,lv:'info',txt:'Doplňování směn do fondu platí nově jen pro Blansko, Bruntál a Přerov. Na ostatních prodejnách zmizely směny navíc (druhý člověk hlavně o víkendu) a plán otevřených měsíců je přepočítaný. Požadavky a dovolené zůstaly. Dotčené prodejny: '+was.map(st=>st.name).join(', ')+'.'});
       was.forEach(st=>(S.audit=S.audit||[]).unshift({t:new Date().toISOString(),who:'aplikace (pokyn Vladana)',txt:st.name+': doplňování do fondu vypnuto, otevřené měsíce přepočítány podle požadavků'}))}}
+  /* 28. 12. 17:02: Vladan – požadavky s datem v budoucnosti (Bruntál 4. 1.) vznikly na zařízení se simulovaným „Dnes“. Čas se opraví na předchozí požadavek v pořadí zápisu (odhad), samotné požadavky se nemění. */
+  if(!S.mig120&&S.autoToday&&PEOPLE.length){S.mig120=1;try{const N=realToday(),bad=t=>!!t&&t.slice(0,10)>N,ok=(S.rq||[]).filter(r=>r.at&&!bad(r.at)).sort((a,b)=>a.id-b.id),fx={};let k=0;
+    (S.rq||[]).filter(r=>bad(r.at)).forEach(r=>{let q='';for(const o of ok){if(o.id<r.id)q=o.at;else break}r.at=q||(ok[0]?ok[0].at:'');r.atFix=1;fx[r.id]=r.at;k++});
+    for(const p in S.wish||{})for(const d in S.wish[p]){const w=S.wish[p][d];if(w&&bad(w.at))w.at=fx[w.rid]||''}
+    for(const p in S.pref||{}){const f=S.pref[p];if(f&&bad(f.at)){const l=(S.rq||[]).filter(r=>String(r.pin)===p&&r.at).map(r=>r.at).sort().pop();f.at=l||''}}
+    for(const p in S.last||{}){const x=S.last[p];if(bad(x.at))delete x.at;if(bad(x.qAt)){delete x.qAt;delete x.q}}
+    if(k)(S.audit=S.audit||[]).unshift({t:new Date().toISOString(),who:'aplikace',txt:`opraveno datum zadání u ${k} požadavků (zařízení mělo nastavené testovací datum v budoucnosti)`})}catch(e){console.warn(e)}}
   /* 22. 12. 16:46: Vladan – víkendy vcelku; otevřené měsíce prodejen s půlenými víkendy se jednou přepočítají */
   if(!S.mig117&&PEOPLE.length&&SB.opava){S.mig117=1;const was=[];try{STORES.forEach(st=>{let k=0;for(const [ym] of MONTHS)if(phase(ym)===1&&S.gen&&S.gen[ym]&&ym>=S.today.slice(0,7)&&staffOf(st).some(p=>activeIn(p,ym)&&halfWeekends(p,ym).length)){replanStoreMonth(st,ym);k++}if(k)was.push(st)})}catch(e){console.warn(e)}
     if(was.length){(S.notes=S.notes||[]).unshift({id:nid(),t:S.today,lv:'info',txt:'Víkendy vcelku: kdo jde v sobotu, jde i v neděli, a kdo má volno, má volný celý víkend. Rozdělený zůstane jen tam, kde to jinak nejde (požadavky, odpočinek, obsazení). Otevřené měsíce jsou přepočítané, požadavky a dovolené zůstaly. Dotčené prodejny: '+was.map(st=>st.name).join(', ')+'.'});
@@ -981,7 +991,7 @@ function backupOf(st,s){const key=SV+'|'+st.id+'|'+s;if(backupMemo[key]!=null)re
   const onShift=coverage(st,s).map(p=>p.pin);const r=acuteCands(st,s,onShift).length;backupMemo[key]=r;return r}
 /* ===== Doručenky: kdy byla prosba odeslána, kdy ji člověk přečetl (otevřel v aplikaci) a kdy odpověděl. Vidí jen vedení. =====
    V prototypu je datum simulované („Dnes“) a čas skutečný z počítače. */
-const nowTs=()=>{const d=new Date();return S.today+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+const nowTs=()=>{const d=new Date();return (S.autoToday?realToday():S.today)+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
 const tsMin=t=>dnum(t.slice(0,10))*1440+toMin(t.slice(11,16));
 const fmtTs=t=>t?(t.slice(0,10)===S.today?t.slice(11,16):`${fmtD(t.slice(0,10))} ${t.slice(11,16)}`):'';
 const dur=(a,b)=>{const m=Math.max(0,tsMin(b)-tsMin(a));return m<60?`${m} min`:`${Math.floor(m/60)} h ${m%60} min`};
@@ -1806,7 +1816,7 @@ function touchLast(){vedMark();if(S.role!=='prodavac'||!P[S.pin]||document.hidde
   S.last=S.last||{};const x=S.last[S.pin]=S.last[S.pin]||{},t=nowTs(),old=q?x.qAt:x.at;if(old&&Math.abs(lastMin(t)-lastMin(old))<30)return false;
   if(q){x.qAt=t;x.q=q}else x.at=t;return true}
 /* starší stopy (před zavedením): zadaný požadavek, přečtená prosba o záskok, zamčený plán, nastavení */
-function lastTrace(pin){let b=['',''];const c=(t,l)=>{if(t&&t>b[0])b=[t,l]};(S.rq||[]).forEach(r=>{if(r.pin===pin)c(r.at,'zadaný požadavek')});
+function lastTrace(pin){let b=['',''];const c=(t,l)=>{if(t&&t>b[0]&&t<=nowTs())b=[t,l]};(S.rq||[]).forEach(r=>{if(r.pin===pin)c(r.at,r.atFix?'zadaný požadavek (datum odhadem)':'zadaný požadavek')});
   (S.cover||[]).forEach(r=>{const l=(r.log||{})[pin];if(l)c(l.read,'přečtená prosba o záskok')});for(const k in S.pLock||{})if(k.split('|')[0]===String(pin))c((S.pLock[k]||{}).at,'zamčený plán');
   const f=(S.pref||{})[pin];if(hasPref(f))c(f.at,'Jak chci pracovat');return b}
 function lastState(p){const x=(S.last||{})[p.pin]||{};if(x.at)return {k:0,at:x.at,cls:'ok',t:fmtTs(x.at)};const [t,l]=lastTrace(p.pin);
@@ -1817,13 +1827,13 @@ function lastHtml(){const ym=S.today.slice(0,7)<MONTHS[0][0]?MONTHS[0][0]:S.toda
     <div style="margin:8px 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:4px 24px;align-items:start">${STORES.map(st=>{const l=all.filter(p=>p.store===st.id).sort((a,b)=>L.get(b.pin).k-L.get(a.pin).k);return l.length?`<div style="padding:6px 0;border-top:1px solid var(--line)"><b>${esc(st.name)}</b>${l.map(p=>{const x=L.get(p.pin);return `<div class="lastP" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:2px 8px;padding:3px 0"><span>${esc(full(p))}</span><span class="chip ${x.cls}" style="white-space:normal">${esc(x.t)}</span></div>`}).join('')}</div>`:''}).join('')}</div>
     <small class="muted">Zelená = otevřel(a) aplikaci pod svým jménem (počítá se od ${fmtD(LAST_FROM)}). Žlutá = jen starší stopa, mohl ji zadat i někdo jiný, nebo nejisté otevření. Aplikace nemá přihlášení, jméno si každý vybírá sám. Prodejci mají v menu napsáno, že to vedení vidí.</small></details>`}
 function render(){
-  autoLock();balanceAll();recheckNejde();ensureMonth(S.ym);ensurePeriod(periodOf(S.today));MONTHS.forEach(([ym])=>{if(phase(ym)===1&&S.gen&&S.gen[ym])STORES.forEach(st=>initLeadMonth(st,ym))});
+  syncToday();autoLock();balanceAll();recheckNejde();ensureMonth(S.ym);ensurePeriod(periodOf(S.today));MONTHS.forEach(([ym])=>{if(phase(ym)===1&&S.gen&&S.gen[ym])STORES.forEach(st=>initLeadMonth(st,ym))});
   $('month').innerHTML=MONTHS.map(([v,l])=>`<option value="${v}"${v===S.ym?' selected':''}>${l}</option>`).join('');
   $('r-ved').setAttribute('aria-pressed',S.role==='vedeni');$('r-pro').setAttribute('aria-pressed',S.role==='prodavac');
   const who=$('who');
   if(S.role==='vedeni'){who.setAttribute('aria-label','Kdo schvaluje');who.innerHTML=LEADERS.map(l=>`<option${l===S.leader?' selected':''}>${l}</option>`).join('')}
   else{who.setAttribute('aria-label','Kdo jsem');who.innerHTML=STORES.map(st=>`<optgroup label="${esc(st.name)}">${staffOf(st).filter(p=>activeIn(p,S.ym)||p.pin===S.pin).map(p=>`<option value="${p.pin}"${p.pin===S.pin?' selected':''}>${esc(full(p))}</option>`).join('')}</optgroup>`).join('')}
-  $('today').value=S.today;
+  $('today').value=S.today;$('today').closest('label').hidden=sharedHost();
   renderPhases();
   $('protoSum').textContent=`· ${S.role==='vedeni'?'Vedení · '+S.leader:full(P[S.pin])+' ('+storeOf(P[S.pin]).name+')'} · dnes ${fmtD(S.today)}`;$('proto').open=!!S.protoOpen;
   const th=S.theme||'';if(th)document.documentElement.dataset.theme=th;else delete document.documentElement.dataset.theme;$('themeBtn').textContent=th==='dark'?'🌙':th==='light'?'☀️':'🌓';$('themeBtn').title='Vzhled: '+(th==='dark'?'tmavý':th==='light'?'světlý':'podle telefonu')+' (klepnutím změníte)';
@@ -3179,7 +3189,7 @@ document.addEventListener('change',e=>{if(e.target.matches('[data-vyp]')){if(e.t
   else if(k==='mode'){c.mode=el.value;if(el.value==='lead'&&!leadsOf(SB[id],S.ym).length)toast('Pozor: prodejna nemá vedoucí – označte ji v Nastavení → Lidé')}
   else if(k==='acuteKm')c.acuteKm=el.value===''?null:Math.max(0,+el.value);else if(k==='auto')c.auto=el.checked;else if(k==='rhy'){S.rhythm=S.rhythm||{};S.rhythm[id]=el.value}
   save();toast('Změna uložena – přeplánuj tlačítkem nahoře')});
-$('today').addEventListener('change',e=>{if(e.target.value){S.today=e.target.value;S.autoToday=false;render();toast('Dnešní datum (simulace) změněno')}});
+$('today').addEventListener('change',e=>{if(e.target.value&&!sharedHost()){S.today=e.target.value;S.autoToday=false;render();toast('Dnešní datum (simulace) změněno')}});
 $('who').addEventListener('change',e=>{if(S.role==='vedeni')S.leader=e.target.value;else{S.pin=+e.target.value;lsS('nejci_smeny_me',String(S.pin))}render()});
 $('sheet').addEventListener('click',e=>{if(e.target===$('sheet')){$('sheet').hidden=true;render()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('sheet').hidden){$('sheet').hidden=true;render()}});
