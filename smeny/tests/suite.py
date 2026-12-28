@@ -144,4 +144,13 @@ VY2="""(()=>{const ym='2027-01',G=409,st=SB.plzen;STORES.forEach(x=>replanStoreM
  S.phase[ym]=3;const f=monthDays(ym).find(q=>vypChk(P[G],st,q).ok);if(monthDays(ym).some(q=>get(G,q)==='S'&&vypChk(P[G],st,q).ok))return 'FAIL zamčený měsíc bere směnu doma';
  S.role='vedeni';S.leader=LEADERS[0];S.ym=ym;S.store='plzen';render();openVyp('plzen',f);VYP.pin=G;vypRender();document.querySelector('[data-act="vypSave"]').click();if(get(G,f))return 'FAIL zamčeno bez důvodu';VYP.why='domluva';document.querySelector('[data-act="vypSave"]').click();return get(G,f)==='V:plzen'?'ok':'FAIL zamčeno s důvodem'})()"""
 run('v118: výpomoc při nepřítomnosti, směna doma, Nemůžu, zamčený měsíc',[('vy2',VY2)],clock=(2026,12,21,11))
+LST="""(()=>{const go=(role,pin)=>{S.role=role;if(pin)S.pin=pin;$('sheet').hidden=true;S.whoSet=1;render()};const L=()=>S.last||{};const G=409,K=staffOf(SB.plzen).find(p=>/Kajer/.test(p.last)).pin;['me','ved'].forEach(k=>localStorage.removeItem('nejci_smeny_'+k));S.last={};S.netView='rozpis';S.store=null;
+ go('prodavac',446);if(L()[446]&&L()[446].at)return 'FAIL výchozí jméno jako jisté';if(!L()[446].qAt)return 'FAIL výchozí jméno nezapsáno jako nejisté';
+ const b=document.createElement('button');b.dataset.act='whoPick';b.dataset.v=G;document.body.appendChild(b);b.click();b.remove();if(!L()[G]||!L()[G].at)return 'FAIL vybrané jméno nezapsáno';
+ const j=JSON.stringify(S.last);render();render();if(JSON.stringify(S.last)!==j)return 'FAIL zapisuje při každém vykreslení';
+ go('vedeni');go('prodavac',K);if(L()[K].at)return 'FAIL prohlížení vedením jako jisté';if(!L()[K].qAt)return 'FAIL nejisté chybí';
+ S.netView='prehled';go('vedeni');const c=document.getElementById('lastCard');if(!c)return 'FAIL karta';const t=[...c.querySelectorAll('.lastP')].map(x=>x.innerText||x.textContent);if(!t.some(x=>/Gottlieb/.test(x)&&!/zatím nic|nejisté/.test(x)))return 'FAIL Gottliebová v kartě';if(!t.some(x=>/Kajer/.test(x)&&/nejisté/.test(x)))return 'FAIL Kajerová v kartě';if(!t.some(x=>/zatím nic/.test(x)))return 'FAIL nikdo bez stopy';
+ const X=staffOf(SB.opava)[1].pin;commitReq(X,'X','2027-02-10','2027-02-10',{why:'Zdraví'});if(lastState(P[X]).k!==1)return 'FAIL stopa požadavku';
+ S.role='prodavac';S.pin=G;render();openDrw();return /Vedení vidí/.test($('drw').textContent)&&!/Kdo byl v aplikaci/.test($('app').textContent)?'ok':'FAIL prodejce'})()"""
+run('v119: naposledy v aplikaci',[('last',LST)],clock=(2026,12,21,11))
 print(f'\n{fails} selhalo')

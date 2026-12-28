@@ -1276,7 +1276,8 @@ function openDrw(){const p=P[S.pin],st=storeOf(p);let d=$('drw');if(!d){d=docume
     ${p.lead?dmi('👥','Dohled vedoucí','lead','preference týmu, kolize, úpravy plánu'):''}<hr>
     ${dmi(th==='dark'?'🌙':th==='light'?'☀️':'🌓',`Vzhled: ${th==='dark'?'tmavý':th==='light'?'světlý':'podle telefonu'}`,'theme','klepnutím změníte')}
     ${dmi('👤','Nejste '+esc(short(p))+'? Změnit jméno','who','když jste omylem vybrali jinou osobu')}
-    ${dmi('🧪','Testovací ovládání','proto','jen pro prototyp – přepnout osobu, vedení')}</div>`;
+    ${dmi('🧪','Testovací ovládání','proto','jen pro prototyp – přepnout osobu, vedení')}
+    <small class="muted" style="padding:8px 10px;display:block">Vedení vidí, kdy jste aplikaci otevřeli naposledy – aby vědělo, komu zavolat.</small></div>`;
   d.hidden=false}
 /* ===== Preference „Jak chci pracovat“ – aplikace podle nich sestaví návrh směn ===== */
 const PREF_BLK={'1-2':[1,2],'2-3':[2,3],'3-4':[3,4],'5-6':[5,6],'7':[6,7]};
@@ -1751,7 +1752,7 @@ function syncInit(){if(!/github\.io$/i.test(location.hostname)&&!localStorage.ge
   const m=location.hash.match(/k=([^&]+)/);if(m){try{localStorage.setItem('nejci_smeny_key',decodeURIComponent(m[1]))}catch(e){}history.replaceState(null,'',location.pathname+location.search)}
   SY.on=true;SY.key=localStorage.getItem('nejci_smeny_key')||'';SY.v=+(localStorage.getItem('nejci_smeny_v')||0);
   if(!SY.key){syncAskKey();return}syncPull(true);
-  setInterval(()=>{if(!document.hidden)syncPull()},20000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncPull()})}
+  setInterval(()=>{if(!document.hidden)syncPull()},20000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){syncPull();setTimeout(()=>{if(touchLast())save()},2500)}})}
 function syncAskKey(msg){syncBadge('☁ chybí heslo','bad');openSheetH('🔒 Společná data',`<p style="margin:0">${msg||'Zadejte heslo, které jste dostali s odkazem. Stačí jednou na tomto zařízení.'}</p><div class="row" style="gap:8px"><input type="password" id="syKey" autocomplete="off" style="flex:1;min-width:0"><button class="btn primary" data-act="syKey">Pokračovat</button></div>`)}
 /* souběžné uložení: sloučit moje změny (od posledního společného stavu) s cizími – nic se neztratí; při střetu stejného údaje vyhraje poslední */
 /* id záznamů: čítač + číslo zařízení, aby dvě zařízení nevytvořila stejné id */
@@ -1793,6 +1794,28 @@ async function syncPush(){if(!SY.on||!SY.ready||!SY.key)return;const txt=JSON.st
   catch(e){syncBadge('⚠ bez připojení – zkusím znovu','warn');SY.busy=false;clearTimeout(SY.t);SY.t=setTimeout(()=>{SY.t=null;syncPush()},10000);return}
   SY.busy=false}
 const $=id=>document.getElementById(id);
+/* ===== Naposledy v aplikaci (Vladan 28. 12. 2026): jen pro vedení =====
+   S.last[pin] = {at: jisté otevření, qAt+q: nejisté}. Bez přihlášení si jméno každý vybírá sám, proto se nejisté případy vedou zvlášť:
+   q=1 jméno nikdo nevybral (výchozí), q=2 zařízení, kde se v posledních 7 dnech otevřelo i Vedení (může to být vedoucí, který si jméno jen prohlíží). */
+const lsG=k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}},lsS=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const LAST_FROM='2026-12-28',DEF_PIN=446;
+const lastMin=t=>t?Math.round(new Date(t.replace(' ','T')).getTime()/6e4):0;
+function vedMark(){if(S.role==='vedeni'||(!lsG('nejci_smeny_ved')&&(S.store||(S.netView&&S.netView!=='rozpis'))))lsS('nejci_smeny_ved',String(Date.now()))}
+function touchLast(){vedMark();if(S.role!=='prodavac'||!P[S.pin]||document.hidden||(SY.on&&!SY.ready)||!S.whoSet)return false;
+  const me=+lsG('nejci_smeny_me'),q=Date.now()-(+lsG('nejci_smeny_ved')||0)<7*864e5?2:me!==S.pin&&S.pin===DEF_PIN?1:0;
+  S.last=S.last||{};const x=S.last[S.pin]=S.last[S.pin]||{},t=nowTs(),old=q?x.qAt:x.at;if(old&&Math.abs(lastMin(t)-lastMin(old))<30)return false;
+  if(q){x.qAt=t;x.q=q}else x.at=t;return true}
+/* starší stopy (před zavedením): zadaný požadavek, přečtená prosba o záskok, zamčený plán, nastavení */
+function lastTrace(pin){let b=['',''];const c=(t,l)=>{if(t&&t>b[0])b=[t,l]};(S.rq||[]).forEach(r=>{if(r.pin===pin)c(r.at,'zadaný požadavek')});
+  (S.cover||[]).forEach(r=>{const l=(r.log||{})[pin];if(l)c(l.read,'přečtená prosba o záskok')});for(const k in S.pLock||{})if(k.split('|')[0]===String(pin))c((S.pLock[k]||{}).at,'zamčený plán');
+  const f=(S.pref||{})[pin];if(hasPref(f))c(f.at,'Jak chci pracovat');return b}
+function lastState(p){const x=(S.last||{})[p.pin]||{};if(x.at)return {k:0,at:x.at,cls:'ok',t:fmtTs(x.at)};const [t,l]=lastTrace(p.pin);
+  if(t)return {k:1,at:t,cls:'warn',t:`${fmtTs(t)} · ${l}`};if(x.qAt)return {k:2,at:x.qAt,cls:'warn',t:`${fmtTs(x.qAt)} · nejisté (${x.q===1?'jméno nikdo nevybral':'zařízení vedení'})`};return {k:3,at:'',cls:'bad',t:'zatím nic'}}
+let LAST_OPEN=false;
+function lastHtml(){const ym=S.today.slice(0,7)<MONTHS[0][0]?MONTHS[0][0]:S.today.slice(0,7);const all=PEOPLE.filter(p=>!isDpp(p)&&activeIn(p,ym));const L=new Map(all.map(p=>[p.pin,lastState(p)]));const n=k=>all.filter(p=>L.get(p.pin).k===k).length;
+  return `<details class="card" id="lastCard"${LAST_OPEN?' open':''}><summary><b>👀 Kdo byl v aplikaci</b> <small class="muted">jistě ${n(0)} z ${all.length} · jen stopa ${n(1)+n(2)} · zatím nic ${n(3)}</small></summary>
+    <div style="margin:8px 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:4px 24px;align-items:start">${STORES.map(st=>{const l=all.filter(p=>p.store===st.id).sort((a,b)=>L.get(b.pin).k-L.get(a.pin).k);return l.length?`<div style="padding:6px 0;border-top:1px solid var(--line)"><b>${esc(st.name)}</b>${l.map(p=>{const x=L.get(p.pin);return `<div class="lastP" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:2px 8px;padding:3px 0"><span>${esc(full(p))}</span><span class="chip ${x.cls}" style="white-space:normal">${esc(x.t)}</span></div>`}).join('')}</div>`:''}).join('')}</div>
+    <small class="muted">Zelená = otevřel(a) aplikaci pod svým jménem (počítá se od ${fmtD(LAST_FROM)}). Žlutá = jen starší stopa, mohl ji zadat i někdo jiný, nebo nejisté otevření. Aplikace nemá přihlášení, jméno si každý vybírá sám. Prodejci mají v menu napsáno, že to vedení vidí.</small></details>`}
 function render(){
   autoLock();balanceAll();recheckNejde();ensureMonth(S.ym);ensurePeriod(periodOf(S.today));MONTHS.forEach(([ym])=>{if(phase(ym)===1&&S.gen&&S.gen[ym])STORES.forEach(st=>initLeadMonth(st,ym))});
   $('month').innerHTML=MONTHS.map(([v,l])=>`<option value="${v}"${v===S.ym?' selected':''}>${l}</option>`).join('');
@@ -1809,7 +1832,7 @@ function render(){
   $('app').innerHTML=S.role==='vedeni'?alarmHtml()+(S.store?renderStore(SB[S.store]):renderNetwork()):(S.ui==='old'?renderSeller():renderSellerApp());
   const bar=document.querySelector('.bar');if(bar)document.documentElement.style.setProperty('--barh',bar.offsetHeight+'px');
   fitCal();
-  if(S.role==='prodavac'&&!S.whoSet&&$('sheet').hidden){S.whoSet=1;openWho()}
+  if(S.role==='prodavac'&&!S.whoSet&&$('sheet').hidden){S.whoSet=1;openWho()}else touchLast();
   save();
 }
 /* prodejce: místo karet fází jen řádek stavu (zobrazený měsíc + nejbližší měsíc, kde se zadává) */
@@ -1872,6 +1895,7 @@ function renderNetwork(){
   if(S.netView==='akce')return kpis+renderNetAkce();
   if(S.netView==='zaskoky')return kpis+rqStatsHtml()+renderZStats();
   return `${kpis}
+  ${lastHtml()}
   <div class="two"><div class="wrap" style="gap:16px">
     <section class="card"><div class="row between"><h2>Síť · ${monthLabel(ym)}</h2><small>Klikni na prodejnu pro kalendář</small></div>
       <div class="tblw"><table><thead><tr><th>Prodejna</th><th class="r">Lidé</th><th class="r">Potřeba</th><th class="r">Fond týmu</th><th class="r">Rezerva</th><th>Stav plánu</th><th>Zámek</th></tr></thead><tbody>${rows}</tbody></table></div>
@@ -3006,7 +3030,7 @@ document.addEventListener('click',e=>{
       const sv=num(c[1]),vv=num(c[2]);if(!p){if(isNaN(+String(c[1]).replace(',','.')))return;bad.push(key);return}if(Number.isNaN(sv)||Number.isNaN(vv)){bad.push(key);return}
       S.start[p.pin]=S.start[p.pin]||{};if(sv!=null)S.start[p.pin].saldo=sv;if(vv!=null)S.start[p.pin].vac=vv;S.start[p.pin].at=nowTs();ok++});
     SV++;log(`import počátečních stavů: ${ok} lidí`);render();toast(`Načteno ${ok} lidí${bad.length?` · nenalezeno / chyba: ${bad.slice(0,5).join(', ')}`:''}`);return}
-  if(a==='whoPick'){S.pin=+b.dataset.v;S.role='prodavac';S.whoSet=1;$('sheet').hidden=true;render();return}
+  if(a==='whoPick'){S.pin=+b.dataset.v;lsS('nejci_smeny_me',String(S.pin));S.role='prodavac';S.whoSet=1;$('sheet').hidden=true;render();return}
   if(a==='goToday'){const m=S.today.slice(0,7);S.ym=MONTHS.some(x=>x[0]===m)?m:MONTHS[0][0];S.wk=monOf(S.today<'2027-01-01'?'2027-01-01':S.today);render();return}
   if(a==='reqGrid'){openReqGrid(b.dataset.st,S.ym);return}
   if(a==='pLock'){openSheetH('🔒 Můj plán',pLockHtml(P[S.pin],S.ym));return}
@@ -3130,6 +3154,7 @@ let swp=null;document.addEventListener('touchstart',e=>{const el=e.target.closes
 document.addEventListener('touchend',e=>{if(!swp)return;const t=e.changedTouches[0];const dx=t.clientX-swp.x,dy=t.clientY-swp.y;swp=null;if(Math.abs(dx)<60||Math.abs(dy)>Math.abs(dx)*0.7)return;
   const nv=S.nview||'m';const act=nv==='m'?(dx<0?'mNext':'mPrev'):(dx<0?'wNext':'wPrev');const btn=document.querySelector(`[data-act="${act}"]`);if(btn)btn.click()},{passive:true});
 document.addEventListener('toggle',e=>{if(e.target.classList&&e.target.classList.contains('kf'))S.kfOpen=e.target.open;if(e.target.id==='calsum')S.sumOpen=e.target.open;if(e.target.id==='proto'){S.protoOpen=e.target.open;save()}},true);document.addEventListener('pointercancel',endPaint);
+document.addEventListener('toggle',e=>{if(e.target.id==='lastCard')LAST_OPEN=e.target.open},true);
 document.addEventListener('change',e=>{if(e.target.matches('[data-vyp]')){if(e.target.dataset.vyp==='pin'){VYP.pin=+e.target.value||0;vypRender()}else VYP.why=e.target.value;return}
   if(e.target.matches('[data-lockat]')){const ym=e.target.dataset.lockat,v=e.target.value;S.lockAt=S.lockAt||{};const df=addDays(prevDay(ym,+RU('wishDay')||20),1);if(!v||v===df)delete S.lockAt[ym];else S.lockAt[ym]=v;log(`uzávěrka ${monthLabel(ym)}: zamčení ${fmtD(lockDate(ym))}`);render();toast(`${monthLabel(ym)}: požadavky do ${fmtD(wishDeadline(ym))}, zamčení ${fmtD(lockDate(ym))}`);return}
   if(e.target.matches('[data-mirror]')){S.mirror=S.mirror||{};S.mirror[+e.target.dataset.mirror]=e.target.checked;log(`${e.target.checked?'souhlasí':'nesouhlasí'} se zrcadlovým plánováním`);render();toast(mirrorOn(P[+e.target.dataset.mirror])?'Zrcadlové plánování zapnuto (souhlas obou)':e.target.checked?'Souhlas uložen, čeká na kolegyni':'Zrcadlové plánování vypnuto');return}
@@ -3155,7 +3180,7 @@ document.addEventListener('change',e=>{if(e.target.matches('[data-vyp]')){if(e.t
   else if(k==='acuteKm')c.acuteKm=el.value===''?null:Math.max(0,+el.value);else if(k==='auto')c.auto=el.checked;else if(k==='rhy'){S.rhythm=S.rhythm||{};S.rhythm[id]=el.value}
   save();toast('Změna uložena – přeplánuj tlačítkem nahoře')});
 $('today').addEventListener('change',e=>{if(e.target.value){S.today=e.target.value;S.autoToday=false;render();toast('Dnešní datum (simulace) změněno')}});
-$('who').addEventListener('change',e=>{if(S.role==='vedeni')S.leader=e.target.value;else S.pin=+e.target.value;render()});
+$('who').addEventListener('change',e=>{if(S.role==='vedeni')S.leader=e.target.value;else{S.pin=+e.target.value;lsS('nejci_smeny_me',String(S.pin))}render()});
 $('sheet').addEventListener('click',e=>{if(e.target===$('sheet')){$('sheet').hidden=true;render()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('sheet').hidden){$('sheet').hidden=true;render()}});
 
