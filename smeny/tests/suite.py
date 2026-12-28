@@ -128,4 +128,20 @@ VRE="""(()=>{const ym='2027-02';ensureMonth(ym);const A=95;const off=monthDays(y
  if(!S.notes.some(n=>n.id==='vr'+x.id))return 'FAIL oznámení';x.status='cancelled';
  S.netAkce=[{id:nid(),name:'Akce',from:'2027-02-15',to:'2027-02-28',stores:'all',noVac:true,mode:'plus',tent:true}];const y={id:nid(),pin:A,mode:'fixed',from:'2027-02-22',to:'2027-02-24',unit:'d',len:0,note:'',created:S.today,status:'impossible',opts:[],pick:0};S.vac.unshift(y);recheckNejde();return y.status==='impossible'?'ok':'FAIL dovolená v akci prošla'})()"""
 run('v117: dovolená „nejde“ se přehodnotí',[('vre',VRE)],clock=(2026,12,11,11))
+VYT="""(()=>{const ym='2027-01',G=409,D=['04','08','18','22','27'].map(x=>ym+'-'+x);STORES.forEach(x=>replanStoreMonth(x,ym));const pl=SB.plzen,cb=SB.cb;const snap=()=>JSON.stringify([pl,cb].map(st=>staffOf(st).map(p=>monthDays(ym).map(d=>get(p.pin,d)))));const a=snap();
+ S.role='vedeni';S.leader=LEADERS[0];S.ym=ym;S.store='plzen';render();$('sheet').hidden=true;document.querySelector('[data-act="vypO"]').click();const sel=document.querySelector('[data-vyp="pin"]');sel.value=G;sel.dispatchEvent(new Event('change',{bubbles:true}));
+ for(const d of D){const b=document.querySelector('[data-act="vypD"][data-s="'+d+'"]');if(!b||b.disabled)return 'FAIL den nejde '+d+' '+(b&&b.textContent);b.click()}
+ if(!/204,5/.test($('pane').textContent))return 'FAIL souhrn hodin '+$('pane').textContent.slice(-600);document.querySelector('[data-act="vypSave"]').click();
+ const ok=n=>{for(const d of D){if(get(G,d)!=='V:plzen')return 'FAIL '+n+' smazal výpomoc '+d;if(coverage(pl,d).length!==1)return 'FAIL '+n+' Plzeň '+d+' lidí '+coverage(pl,d).length;if(coverage(cb,d).length!==1)return 'FAIL '+n+' ČB '+d}return ''};
+ for(const [n,f] of [['uložení',()=>0],['přepočet',()=>{replanStoreMonth(pl,ym);replanStoreMonth(cb,ym)}],['Přepočítat návrh',()=>replanKeep()],['Přeplánovat',()=>replanAll()],['akce',()=>replanMonths(ym+'-03',ym+'-09')],['reset Plzně',()=>storeResetPlan('plzen',ym)],['reset ČB',()=>storeResetPlan('cb',ym)]]){f();const e=ok(n);if(e)return e}
+ if(restIssues(P[G],ym).length)return 'FAIL odpočinek';D.forEach(d=>vypDel(G,d));STORES.forEach(x=>replanStoreMonth(x,ym));return snap()===a?'ok':'FAIL zrušení nevrátilo plán'})()"""
+run('v118: zadat výpomoc (ČB → Plzeň), přepočty ji nesmažou, zrušení vrátí plán',[('vyp',VYT)],clock=(2026,12,21,11))
+VY2="""(()=>{const ym='2027-01',G=409,st=SB.plzen;STORES.forEach(x=>replanStoreMonth(x,ym));const T=staffOf(st).find(p=>get(p.pin,ym+'-04')==='S');reportAbsence(T.pin,ym+'-04',ym+'-14','nemoc');const d=ym+'-04',d2=ym+'-08';
+ vypAdd(G,'plzen',[d],'');const r=S.cover.find(x=>x.s===d&&x.store==='plzen');if(r.status!=='filled'||r.by!==G)return 'FAIL prosba nezavřena';coverAssign(S.cover.find(x=>x.s===d2&&x.store==='plzen'),G,'ved');replanKeep();if(get(G,d)!=='V:plzen'||get(G,d2)!=='V:plzen')return 'FAIL přepočet smazal záskok';
+ vypDel(G,d);if(r.status!=='open')return 'FAIL prosba se neotevřela';
+ const own=monthDays(ym).find(x=>x>ym+'-10'&&dow(x)>0&&dow(x)<6&&get(G,x)==='S'&&vypChk(P[G],st,x).ok);if(own){vypAdd(G,'plzen',[own],'');if(coverage(SB.cb,own).length!==1)return 'FAIL ČB po výměně nepokryta '+own}
+ const x=monthDays(ym).find(q=>q>ym+'-10'&&get(G,q)==='');commitReq(G,'X',x,x,{why:'Zdraví'});if(vypChk(P[G],st,x).ok)return 'FAIL Nemůžu nerespektováno';
+ S.phase[ym]=3;const f=monthDays(ym).find(q=>vypChk(P[G],st,q).ok);if(monthDays(ym).some(q=>get(G,q)==='S'&&vypChk(P[G],st,q).ok))return 'FAIL zamčený měsíc bere směnu doma';
+ S.role='vedeni';S.leader=LEADERS[0];S.ym=ym;S.store='plzen';render();openVyp('plzen',f);VYP.pin=G;vypRender();document.querySelector('[data-act="vypSave"]').click();if(get(G,f))return 'FAIL zamčeno bez důvodu';VYP.why='domluva';document.querySelector('[data-act="vypSave"]').click();return get(G,f)==='V:plzen'?'ok':'FAIL zamčeno s důvodem'})()"""
+run('v118: výpomoc při nepřítomnosti, směna doma, Nemůžu, zamčený měsíc',[('vy2',VY2)],clock=(2026,12,21,11))
 print(f'\n{fails} selhalo')
